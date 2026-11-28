@@ -61,6 +61,21 @@ import java.lang.ref.WeakReference
  * - Mind Arena interstitials checked at most once every 3 completed game rounds.
  * - Rewarded benefits granted strictly on verified ad completion.
  */
+object RoyalLudoAdPolicy {
+    @Volatile
+    private var isRoyalLudoAdFreeActive: Boolean = false
+
+    fun setRoyalLudoAdFreeScope(active: Boolean) {
+        isRoyalLudoAdFreeActive = active
+    }
+
+    fun isRoyalLudoAdFreeActive(): Boolean = isRoyalLudoAdFreeActive
+
+    fun isRoyalLudoPlacementBlocked(label: String): Boolean {
+        return isRoyalLudoAdFreeActive || label.contains("ludo", ignoreCase = true)
+    }
+}
+
 object AdManager {
     private const val TAG = "KushwantaAdManager"
 
@@ -97,6 +112,15 @@ object AdManager {
 
     private val _bannerLoadedStates = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val bannerLoadedStates: StateFlow<Map<String, Boolean>> = _bannerLoadedStates.asStateFlow()
+
+    fun setRoyalLudoAdFreeScope(active: Boolean) {
+        RoyalLudoAdPolicy.setRoyalLudoAdFreeScope(active)
+    }
+
+    fun isRoyalLudoAdFreeActive(): Boolean = RoyalLudoAdPolicy.isRoyalLudoAdFreeActive()
+
+    fun isRoyalLudoPlacementBlocked(label: String): Boolean =
+        RoyalLudoAdPolicy.isRoyalLudoPlacementBlocked(label)
 
     fun init(activity: Activity) {
         currentActivityRef = WeakReference(activity)
@@ -318,6 +342,10 @@ object AdManager {
         placement: String = "hub_transition",
         onComplete: () -> Unit
     ) {
+        if (isRoyalLudoPlacementBlocked(placement)) {
+            onComplete()
+            return
+        }
         val nowMs = System.currentTimeMillis()
         if (!isInterstitialEligible(nowMs)) {
             onComplete()
@@ -428,6 +456,10 @@ object AdManager {
         placement: String = "arena_round_complete",
         onComplete: () -> Unit = {}
     ) {
+        if (isRoyalLudoPlacementBlocked(placement)) {
+            onComplete()
+            return
+        }
         completedGameRoundsSinceInterstitial += 1
         val nowMs = System.currentTimeMillis()
         if (completedGameRoundsSinceInterstitial >= ROUNDS_PER_INTERSTITIAL && isInterstitialEligible(nowMs)) {
@@ -446,6 +478,10 @@ object AdManager {
         rewardType: String,
         onRewardEarned: () -> Unit
     ) {
+        if (isRoyalLudoPlacementBlocked(rewardType)) {
+            Log.i(TAG, "Blocked rewarded ad request inside Royal Ludo zero-ad scope: $rewardType")
+            return
+        }
         val activity = getActiveActivity()
         if (activity == null) {
             preloadAdMobRewarded()
@@ -576,6 +612,9 @@ fun BannerAdSlot(
     placementId: String,
     modifier: Modifier = Modifier
 ) {
+    if (AdManager.isRoyalLudoPlacementBlocked(placementId)) {
+        return
+    }
     val context = LocalContext.current
     val hostActivity = remember(context) { context.findHostActivity() }
 

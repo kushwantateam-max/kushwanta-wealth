@@ -116,6 +116,16 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.WelcomeAuthScreen
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
+import com.example.mindarena.ludo.data.repository.FirebaseRoyalLudoAdminRepository
+import com.example.mindarena.ludo.domain.model.LudoAdminMonitoringSnapshot
+import com.example.mindarena.ludo.domain.model.LudoOperationResult
+import com.example.mindarena.ludo.ui.extras.RoyalLudoAdminScreen
+import com.example.mindarena.social.domain.PendingSocialGameJoin
+import com.example.mindarena.social.domain.SpectatableGameSuite
+import com.example.mindarena.social.ui.GlobalPlayInvitePopup
+import com.example.mindarena.social.ui.SocialNavContainer
+import com.example.mindarena.social.ui.SpectatorViewersModal
+import com.example.mindarena.social.viewmodel.SocialViewModel
 import com.example.ui.theme.DarkCanvasBg
 import com.example.ui.theme.KoshvantaTheme
 import com.example.ui.theme.LocalAccentColor
@@ -267,12 +277,57 @@ fun KoshvantaApp(
     var isSettingsSubPageOpen by remember { mutableStateOf(false) }
     var isEliteHubOpen by remember { mutableStateOf(false) }
     var isLeaderboardOpen by remember { mutableStateOf(false) }
+    var isLudoAdminMonitorOpen by remember { mutableStateOf(false) }
+    var isLudoAdminLoading by remember { mutableStateOf(false) }
+    var ludoAdminSnapshot by remember { mutableStateOf<LudoAdminMonitoringSnapshot?>(null) }
     var showFloatingRankPill by remember { mutableStateOf(false) }
     var requestedCalculatorsToolId by remember { mutableStateOf<String?>(null) }
     var isFullScreenArenaGame by remember { mutableStateOf(false) }
+    val socialViewModel: SocialViewModel = viewModel()
+    val socialUiState by socialViewModel.uiState.collectAsStateWithLifecycle()
+    var pendingSocialGameJoin by remember { mutableStateOf<PendingSocialGameJoin?>(null) }
+    var isActivelyPlayingBoardOrTable by remember { mutableStateOf(false) }
+    var activeMatchSpectatorSuite by remember { mutableStateOf<SpectatableGameSuite?>(null) }
+    var activeMatchSpectatorRoomId by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val accentColor = LocalAccentColor.current
+    val adminRepository = remember(context.applicationContext) {
+        FirebaseRoyalLudoAdminRepository(context.applicationContext)
+    }
+    val isLudoAdminAuthorized by adminRepository.observeIsCurrentUserAdmin()
+        .collectAsStateWithLifecycle(initialValue = false)
+
+    val refreshLudoAdminMonitor: () -> Unit = {
+        if (isLudoAdminAuthorized && !isLudoAdminLoading) {
+            isLudoAdminLoading = true
+            coroutineScope.launch {
+                when (val result = adminRepository.loadMonitoringSnapshot()) {
+                    is LudoOperationResult.Success -> ludoAdminSnapshot = result.data
+                    is LudoOperationResult.Error -> snackbarHostState.showSnackbar(result.message)
+                }
+                isLudoAdminLoading = false
+            }
+        }
+    }
+
+    DisposableEffect(isLudoAdminMonitorOpen) {
+        if (isLudoAdminMonitorOpen) {
+            AdManager.setRoyalLudoAdFreeScope(true)
+        }
+        onDispose {
+            if (isLudoAdminMonitorOpen) {
+                AdManager.setRoyalLudoAdFreeScope(false)
+            }
+        }
+    }
+
+    LaunchedEffect(isLudoAdminAuthorized) {
+        if (!isLudoAdminAuthorized && isLudoAdminMonitorOpen) {
+            isLudoAdminMonitorOpen = false
+            ludoAdminSnapshot = null
+        }
+    }
 
     LaunchedEffect(selectedScreen) {
         if (selectedScreen != 3 && isFullScreenArenaGame) {
@@ -314,21 +369,24 @@ fun KoshvantaApp(
         selectedScreen,
         isLeaderboardOpen,
         isEliteHubOpen,
+        isLudoAdminMonitorOpen,
         hasShownSessionLeaderboardPill
     ) {
         if (!isSplashVisible &&
             hasCompletedOnboardingAuth &&
             isSecurityReady &&
             !isAppLocked &&
+            !socialUiState.isHubOpen &&
             selectedScreen == 0 &&
             !isLeaderboardOpen &&
             !isEliteHubOpen &&
+            !isLudoAdminMonitorOpen &&
             !hasShownSessionLeaderboardPill
         ) {
             viewModel.refreshLeaderboardState()
             viewModel.markSessionLeaderboardPillShown()
             showFloatingRankPill = true
-        } else if (isLeaderboardOpen || isEliteHubOpen || selectedScreen != 0 || !hasCompletedOnboardingAuth || isAppLocked) {
+        } else if (socialUiState.isHubOpen || isLeaderboardOpen || isEliteHubOpen || isLudoAdminMonitorOpen || selectedScreen != 0 || !hasCompletedOnboardingAuth || isAppLocked) {
             showFloatingRankPill = false
         }
     }
@@ -346,10 +404,40 @@ fun KoshvantaApp(
             isSettingsSubPageOpen = false
             isEliteHubOpen = false
             isLeaderboardOpen = false
+            isLudoAdminMonitorOpen = false
+            ludoAdminSnapshot = null
             showFloatingRankPill = false
             requestedCalculatorsToolId = null
             isFullScreenArenaGame = false
+            socialViewModel.closeHub()
+            pendingSocialGameJoin = null
+            isActivelyPlayingBoardOrTable = false
+            activeMatchSpectatorSuite = null
+            activeMatchSpectatorRoomId = null
         }
+    }
+
+    LaunchedEffect(hasCompletedOnboardingAuth, isAppLocked) {
+        socialViewModel.setAppForeground(hasCompletedOnboardingAuth && !isAppLocked)
+        if (hasCompletedOnboardingAuth && !isAppLocked) {
+            socialViewModel.refreshProfile()
+        }
+    }
+
+    LaunchedEffect(activeMatchSpectatorSuite, activeMatchSpectatorRoomId) {
+        socialViewModel.bindSeatedMatchViewers(activeMatchSpectatorSuite, activeMatchSpectatorRoomId)
+    }
+
+    LaunchedEffect(socialUiState.pendingGameJoin) {
+        val join = socialUiState.pendingGameJoin ?: return@LaunchedEffect
+        pendingSocialGameJoin = join
+        socialViewModel.closeHub()
+        isLudoAdminMonitorOpen = false
+        isLeaderboardOpen = false
+        isEliteHubOpen = false
+        requestedCalculatorsToolId = "mind_arena"
+        selectedScreen = 3
+        socialViewModel.consumePendingGameJoin()
     }
 
     val isQuickEntryOpen by viewModel.isQuickEntrySheetOpen.collectAsStateWithLifecycle()
@@ -394,29 +482,45 @@ fun KoshvantaApp(
         }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, hasCompletedOnboardingAuth, isAppLocked) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.checkInDailyLogin()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.checkInDailyLogin()
+                    if (hasCompletedOnboardingAuth && !isAppLocked) {
+                        socialViewModel.setAppForeground(true)
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    socialViewModel.setAppForeground(false)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            socialViewModel.setAppForeground(false)
+        }
     }
 
-    BackHandler(enabled = isLeaderboardOpen && !isAppLocked) {
+    BackHandler(enabled = !socialUiState.isHubOpen && isLudoAdminMonitorOpen && !isAppLocked) {
+        isLudoAdminMonitorOpen = false
+    }
+
+    BackHandler(enabled = !socialUiState.isHubOpen && !isLudoAdminMonitorOpen && isLeaderboardOpen && !isAppLocked) {
         isLeaderboardOpen = false
     }
 
-    BackHandler(enabled = !isLeaderboardOpen && isEliteHubOpen && !isAppLocked) {
+    BackHandler(enabled = !socialUiState.isHubOpen && !isLudoAdminMonitorOpen && !isLeaderboardOpen && isEliteHubOpen && !isAppLocked) {
         isEliteHubOpen = false
     }
 
-    BackHandler(enabled = !isLeaderboardOpen && !isEliteHubOpen && selectedScreen == 4 && isSettingsSubPageOpen && !isAppLocked) {
+    BackHandler(enabled = !socialUiState.isHubOpen && !isLudoAdminMonitorOpen && !isLeaderboardOpen && !isEliteHubOpen && selectedScreen == 4 && isSettingsSubPageOpen && !isAppLocked) {
         isSettingsSubPageOpen = false
     }
 
-    BackHandler(enabled = !isLeaderboardOpen && !isEliteHubOpen && selectedScreen != 0 && !(selectedScreen == 4 && isSettingsSubPageOpen) && !isAppLocked) {
+    BackHandler(enabled = !socialUiState.isHubOpen && !isLudoAdminMonitorOpen && !isLeaderboardOpen && !isEliteHubOpen && selectedScreen != 0 && !(selectedScreen == 4 && isSettingsSubPageOpen) && !isAppLocked) {
         selectedScreen = 0
     }
 
@@ -458,7 +562,7 @@ fun KoshvantaApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             floatingActionButton = {
-                if (!isFullScreenArenaGame && !isEliteHubOpen && !isLeaderboardOpen) {
+                if (!socialUiState.isHubOpen && !isFullScreenArenaGame && !isEliteHubOpen && !isLeaderboardOpen && !isLudoAdminMonitorOpen) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -483,7 +587,7 @@ fun KoshvantaApp(
                 }
             },
             bottomBar = {
-                if (!isFullScreenArenaGame && !isLeaderboardOpen) {
+                if (!socialUiState.isHubOpen && !isFullScreenArenaGame && !isLeaderboardOpen && !isLudoAdminMonitorOpen) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 8.dp,
@@ -579,7 +683,7 @@ fun KoshvantaApp(
             }
         ) { innerPadding ->
             Box(
-                modifier = if (isFullScreenArenaGame || isLeaderboardOpen) {
+                modifier = if (isFullScreenArenaGame || isLeaderboardOpen || isLudoAdminMonitorOpen) {
                     Modifier.fillMaxSize()
                 } else {
                     Modifier
@@ -590,7 +694,7 @@ fun KoshvantaApp(
                 contentAlignment = Alignment.TopCenter
             ) {
                 Box(
-                    modifier = if (isFullScreenArenaGame || isLeaderboardOpen) {
+                    modifier = if (isFullScreenArenaGame || isLeaderboardOpen || isLudoAdminMonitorOpen) {
                         Modifier.fillMaxSize()
                     } else {
                         Modifier
@@ -598,7 +702,15 @@ fun KoshvantaApp(
                             .widthIn(max = 840.dp)
                     }
                 ) {
-                    if (isLeaderboardOpen) {
+                    if (isLudoAdminMonitorOpen) {
+                        RoyalLudoAdminScreen(
+                            isAuthorized = isLudoAdminAuthorized,
+                            isLoading = isLudoAdminLoading,
+                            snapshot = ludoAdminSnapshot,
+                            onRefresh = refreshLudoAdminMonitor,
+                            onBack = { isLudoAdminMonitorOpen = false }
+                        )
+                    } else if (isLeaderboardOpen) {
                         LeaderboardScreen(
                             state = leaderboardState,
                             onBackClick = { isLeaderboardOpen = false }
@@ -646,7 +758,9 @@ fun KoshvantaApp(
                                 onOpenLeaderboard = {
                                     viewModel.refreshLeaderboardState()
                                     isLeaderboardOpen = true
-                                }
+                                },
+                                socialBadgeCount = socialUiState.totalBadgeCount,
+                                onOpenSocialHub = { socialViewModel.openHub() }
                             )
                             1 -> BudgetsScreen(
                                 viewModel = viewModel,
@@ -673,7 +787,21 @@ fun KoshvantaApp(
                                 onAddGoalClick = { viewModel.openAddGoalDialog() },
                                 onFullScreenGameActiveChanged = { isFullScreenArenaGame = it },
                                 initialToolId = requestedCalculatorsToolId,
-                                onInitialToolConsumed = { requestedCalculatorsToolId = null }
+                                onInitialToolConsumed = { requestedCalculatorsToolId = null },
+                                pendingSocialGameJoin = pendingSocialGameJoin,
+                                onConsumePendingSocialGameJoin = { pendingSocialGameJoin = null },
+                                onOpenSocialHub = { socialViewModel.openHub() },
+                                socialBadgeCount = socialUiState.totalBadgeCount,
+                                onActiveRoomContextChanged = { ctx -> socialViewModel.setActiveRoomContext(ctx) },
+                                onActiveBoardSpectatableMatchChanged = { suite, roomId ->
+                                    activeMatchSpectatorSuite = suite
+                                    activeMatchSpectatorRoomId = roomId
+                                },
+                                onActivelyPlayingBoardChanged = { playing ->
+                                    isActivelyPlayingBoardOrTable = playing
+                                },
+                                spectatorCount = socialUiState.activeMatchViewers.size,
+                                onOpenSpectatorList = { socialViewModel.openMatchViewerSheet() }
                             )
                             4 -> if (isSettingsSubPageOpen) {
                                 SettingsScreen(
@@ -683,7 +811,13 @@ fun KoshvantaApp(
                                     currentBook = currentBook,
                                     currentCurrency = currentCurrency,
                                     onBackClick = { isSettingsSubPageOpen = false },
-                                    onOpenEliteHub = { isEliteHubOpen = true }
+                                    onOpenEliteHub = { isEliteHubOpen = true },
+                                    isLudoAdminAuthorized = isLudoAdminAuthorized,
+                                    onOpenLudoAdminMonitoring = {
+                                        ludoAdminSnapshot = null
+                                        isLudoAdminMonitorOpen = true
+                                        refreshLudoAdminMonitor()
+                                    }
                                 )
                             } else {
                                 ProfileScreen(
@@ -695,7 +829,10 @@ fun KoshvantaApp(
                                     currentBook = currentBook,
                                     currentCurrency = currentCurrency,
                                     onOpenSettings = { isSettingsSubPageOpen = true },
-                                    onOpenEliteHub = { isEliteHubOpen = true }
+                                    onOpenEliteHub = { isEliteHubOpen = true },
+                                    socialBadgeCount = socialUiState.totalBadgeCount,
+                                    onOpenSocialHub = { socialViewModel.openHub() },
+                                    onOpenSocialNotifications = { socialViewModel.openNotificationsScreen() }
                                 )
                             }
                         }
@@ -762,16 +899,24 @@ fun KoshvantaApp(
 
         // Luxury 5-second Auto-Hiding Floating In-App Rank Pill (below status bar, once per session)
         val isDarkPill = LocalIsDarkTheme.current
-        val formattedPillRank = remember(leaderboardState.currentUserEntry.rank) {
-            NumberFormat.getNumberInstance(Locale.US).format(leaderboardState.currentUserEntry.rank)
+        val pillRank = leaderboardState.currentUserEntry.rank
+        val formattedPillRank = remember(pillRank) {
+            NumberFormat.getNumberInstance(Locale.US).format(pillRank.coerceAtLeast(1))
+        }
+        val pillLabel = if (pillRank > 0) {
+            "\uD83C\uDFC6 Global Arena Rank: #$formattedPillRank \u2022 Tap to view League"
+        } else {
+            "\uD83C\uDFC6 Live Global Arena \u2022 Tap to view League"
         }
         AnimatedVisibility(
             visible = showFloatingRankPill &&
+                !socialUiState.isHubOpen &&
                 hasCompletedOnboardingAuth &&
                 isSecurityReady &&
                 !isAppLocked &&
                 !isLeaderboardOpen &&
                 !isEliteHubOpen &&
+                !isLudoAdminMonitorOpen &&
                 selectedScreen == 0,
             enter = slideInVertically(
                 animationSpec = tween(durationMillis = 400, easing = FastOutSlowInEasing),
@@ -813,7 +958,7 @@ fun KoshvantaApp(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "\uD83C\uDFC6 Global Arena Rank: #$formattedPillRank \u2022 Tap to view League",
+                        text = pillLabel,
                         color = if (isDarkPill) Color(0xFFF8FAFC) else Color(0xFF0F172A),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -847,6 +992,46 @@ fun KoshvantaApp(
                     viewModel.refreshLeaderboardState()
                     isLeaderboardOpen = true
                 }
+            )
+        }
+
+        // Full-Screen Social Hub, Direct Chat, Play Invites & Live Spectator Overlay
+        if (socialUiState.isHubOpen && hasCompletedOnboardingAuth && isSecurityReady && !isAppLocked) {
+            SocialNavContainer(
+                socialViewModel = socialViewModel,
+                uiState = socialUiState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(60f)
+            )
+        }
+
+        // Seated Player Live Match Spectator Management Modal
+        if (socialUiState.isSpectatorListSheetOpen && hasCompletedOnboardingAuth && isSecurityReady && !isAppLocked) {
+            SpectatorViewersModal(
+                viewers = socialUiState.activeMatchViewers,
+                currentPrivacy = socialUiState.privacySettings.spectatorPrivacy,
+                canModerate = true,
+                onSelectPrivacy = socialViewModel::updateActiveMatchSpectatorPrivacy,
+                onRemoveViewer = socialViewModel::removeMatchViewer,
+                onDismiss = socialViewModel::dismissMatchViewerSheet
+            )
+        }
+
+        // Global Real-Time Play Invitation Popup (receivable app-wide except during active match board/table play)
+        val globalInvite = socialUiState.topPendingInvite
+        if (globalInvite != null &&
+            !isSplashVisible &&
+            hasCompletedOnboardingAuth &&
+            isSecurityReady &&
+            !isAppLocked &&
+            !isActivelyPlayingBoardOrTable
+        ) {
+            GlobalPlayInvitePopup(
+                invitation = globalInvite,
+                busy = socialUiState.isActionBusy,
+                onAccept = { socialViewModel.acceptPlayInvitation(globalInvite) },
+                onDecline = { socialViewModel.declinePlayInvitation(globalInvite) }
             )
         }
 

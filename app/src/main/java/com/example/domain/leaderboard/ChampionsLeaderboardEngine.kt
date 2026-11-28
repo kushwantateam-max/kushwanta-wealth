@@ -58,7 +58,12 @@ data class LeaderboardEntry(
     val isCurrentUser: Boolean = false,
     val photoUri: String = "",
     val portraitIndex: Int? = null,
-    val isFemale: Boolean = false
+    val isFemale: Boolean = false,
+    val level: Int = 1,
+    val xp: Long = 0L,
+    val isOnline: Boolean = false,
+    val lastActiveMillis: Long = 0L,
+    val uid: String = ""
 )
 
 data class LeaderboardUiState(
@@ -76,7 +81,9 @@ data class LeaderboardUiState(
         isCurrentUser = true
     ),
     val totalParticipants: Int = ChampionsLeaderboardMath.TOTAL_PARTICIPANTS,
-    val throneSlipAlertRank: Int? = null
+    val throneSlipAlertRank: Int? = null,
+    val isLiveRealUserMode: Boolean = false,
+    val isCurrentUserAuthenticated: Boolean = true
 )
 
 internal data class FeaturedPlayerSpec(
@@ -601,7 +608,169 @@ object ChampionsLeaderboardMath {
             topThree = rankedEntries.take(3),
             currentUserEntry = resolvedUser,
             totalParticipants = rankedEntries.size,
-            throneSlipAlertRank = slipAlertRank
+            throneSlipAlertRank = slipAlertRank,
+            isLiveRealUserMode = false,
+            isCurrentUserAuthenticated = true
+        )
+    }
+
+    private val arenaLevelFloors = longArrayOf(
+        0L, 150L, 400L, 800L, 1400L, 2200L, 3300L, 4800L, 6800L, 9500L
+    )
+
+    fun computeArenaLevel(totalXp: Long): Int {
+        val safeXp = totalXp.coerceAtLeast(0L)
+        var level = 1
+        for (idx in arenaLevelFloors.indices) {
+            if (safeXp >= arenaLevelFloors[idx]) {
+                level = idx + 1
+            } else {
+                break
+            }
+        }
+        return level
+    }
+
+    /**
+     * Pure Live Real-User Mode:
+     * ZERO demo players, ZERO demo portrait avatars, ZERO mock seeds.
+     * Builds the leaderboard strictly from live Firebase RTDB real users.
+     */
+    fun buildLiveRealUserLeaderboardState(
+        livePlayers: List<LeaderboardEntry>,
+        currentUid: String?,
+        currentUserName: String,
+        currentUserPhotoUri: String,
+        currentUserXp: Long,
+        currentUserLevel: Int,
+        currentUserStreakDays: Int,
+        isCurrentUserAuthenticated: Boolean,
+        wasEverTopThree: Boolean = false
+    ): LeaderboardUiState {
+        val cleanCurrentName = sanitizePlayerDisplayName(currentUserName)
+        val currentInitials = computeInitials(cleanCurrentName)
+        val safeCurrentXp = currentUserXp.coerceAtLeast(0L)
+        val safeCurrentLevel = currentUserLevel.coerceAtLeast(computeArenaLevel(safeCurrentXp))
+        val safeCurrentStreak = currentUserStreakDays.coerceAtLeast(1)
+
+        val mergedMap = LinkedHashMap<String, LeaderboardEntry>()
+        livePlayers.forEach { raw ->
+            val cleanName = sanitizePlayerDisplayName(raw.name)
+            val entryUid = raw.uid.ifBlank { cleanName }
+            val safeXp = raw.xp.coerceAtLeast(0L)
+            val safeLevel = raw.level.coerceAtLeast(computeArenaLevel(safeXp))
+            val isSelf = isCurrentUserAuthenticated &&
+                !currentUid.isNullOrBlank() &&
+                raw.uid == currentUid
+            val effectiveName = if (isSelf && cleanCurrentName != "Koshvanta Explorer") cleanCurrentName else cleanName
+            val effectivePhoto = if (isSelf && currentUserPhotoUri.isNotBlank()) currentUserPhotoUri else raw.photoUri
+            val effectiveXp = if (isSelf) maxOf(safeXp, safeCurrentXp) else safeXp
+            val effectiveLevel = if (isSelf) maxOf(safeLevel, safeCurrentLevel) else safeLevel
+            val effectiveStreak = if (isSelf) maxOf(raw.streakDays.coerceAtLeast(1), safeCurrentStreak) else raw.streakDays.coerceAtLeast(1)
+
+            mergedMap[entryUid] = LeaderboardEntry(
+                rank = 0,
+                name = effectiveName,
+                initials = computeInitials(effectiveName),
+                regionBadge = raw.regionBadge.ifBlank { "GLOBAL" },
+                avatarColorIndex = abs(entryUid.hashCode()) % 8,
+                streakDays = effectiveStreak,
+                score = effectiveXp,
+                leagueTier = LeagueTier.BRONZE,
+                isCurrentUser = isSelf,
+                photoUri = effectivePhoto,
+                portraitIndex = null,
+                isFemale = false,
+                level = effectiveLevel,
+                xp = effectiveXp,
+                isOnline = if (isSelf) true else raw.isOnline,
+                lastActiveMillis = raw.lastActiveMillis,
+                uid = entryUid
+            )
+        }
+
+        if (isCurrentUserAuthenticated && !currentUid.isNullOrBlank() && currentUid !in mergedMap) {
+            mergedMap[currentUid] = LeaderboardEntry(
+                rank = 0,
+                name = cleanCurrentName,
+                initials = currentInitials,
+                regionBadge = "GLOBAL",
+                avatarColorIndex = abs(currentUid.hashCode()) % 8,
+                streakDays = safeCurrentStreak,
+                score = safeCurrentXp,
+                leagueTier = LeagueTier.BRONZE,
+                isCurrentUser = true,
+                photoUri = currentUserPhotoUri,
+                portraitIndex = null,
+                isFemale = false,
+                level = safeCurrentLevel,
+                xp = safeCurrentXp,
+                isOnline = true,
+                lastActiveMillis = System.currentTimeMillis(),
+                uid = currentUid
+            )
+        }
+
+        val sorted = mergedMap.values.sortedWith(
+            compareByDescending<LeaderboardEntry> { it.xp }
+                .thenByDescending { it.streakDays }
+                .thenByDescending { it.level }
+                .thenBy { it.name.lowercase() }
+                .thenBy { it.uid }
+        )
+
+        var currentUserFinal: LeaderboardEntry? = null
+        val rankedEntries = sorted.mapIndexed { idx, entry ->
+            val rank = idx + 1
+            val finalEntry = entry.copy(
+                rank = rank,
+                score = entry.xp,
+                leagueTier = LeagueTier.fromRank(rank)
+            )
+            if (finalEntry.isCurrentUser) {
+                currentUserFinal = finalEntry
+            }
+            finalEntry
+        }
+
+        val resolvedCurrentUser = currentUserFinal ?: LeaderboardEntry(
+            rank = 0,
+            name = cleanCurrentName,
+            initials = currentInitials,
+            regionBadge = "GLOBAL",
+            avatarColorIndex = 0,
+            streakDays = safeCurrentStreak,
+            score = safeCurrentXp,
+            leagueTier = LeagueTier.BRONZE,
+            isCurrentUser = true,
+            photoUri = currentUserPhotoUri,
+            portraitIndex = null,
+            isFemale = false,
+            level = safeCurrentLevel,
+            xp = safeCurrentXp,
+            isOnline = isCurrentUserAuthenticated,
+            lastActiveMillis = 0L,
+            uid = currentUid.orEmpty()
+        )
+
+        val slipAlertRank = if (
+            isCurrentUserAuthenticated &&
+            wasEverTopThree &&
+            resolvedCurrentUser.rank in 4..10
+        ) {
+            resolvedCurrentUser.rank
+        } else {
+            null
+        }
+
+        return LeaderboardUiState(
+            entries = rankedEntries,
+            topThree = rankedEntries.take(3),
+            currentUserEntry = resolvedCurrentUser,
+            totalParticipants = rankedEntries.size,
+            throneSlipAlertRank = slipAlertRank,
+            isLiveRealUserMode = true,
+            isCurrentUserAuthenticated = isCurrentUserAuthenticated
         )
     }
 }
@@ -645,19 +814,83 @@ class ChampionsLeaderboardEngine(context: Context) {
     }
 
     @Synchronized
+    fun isLiveRealUsersOnly(): Boolean = prefs.getBoolean(KEY_LIVE_REAL_USERS_ONLY, false)
+
+    @Synchronized
+    fun permanentlyClearDemoLeaderboard() {
+        val currentScore = prefs.getLong(KEY_USER_SCORE, ChampionsLeaderboardMath.STARTING_USER_SCORE)
+        prefs.edit()
+            .putBoolean(KEY_LIVE_REAL_USERS_ONLY, true)
+            .putBoolean(KEY_WAS_EVER_TOP_THREE, false)
+            .putInt(KEY_HIGHEST_RANK_ACHIEVED, Int.MAX_VALUE)
+            .putString(KEY_UNLOCKED_MILESTONES, "")
+            .putLong(KEY_USER_SCORE, currentScore)
+            .commit()
+    }
+
+    @Synchronized
+    fun currentLiveXpAndLevel(nowMillis: Long = System.currentTimeMillis()): Pair<Long, Int> {
+        val today = epochDayForMillis(nowMillis)
+        ensureInitialized(today, nowMillis = nowMillis)
+        resetDailyBucketsIfNewDay(today)
+        syncArenaXpDeltaInternal(today)
+        val arenaXp = runCatching { arenaPrefs.getLong(KEY_ARENA_TOTAL_XP, 0L) }.getOrDefault(0L)
+        val prestigeScore = prefs.getLong(KEY_USER_SCORE, ChampionsLeaderboardMath.STARTING_USER_SCORE)
+        val earnedDisciplineXp = (prestigeScore - ChampionsLeaderboardMath.STARTING_USER_SCORE).coerceAtLeast(0L)
+        val liveXp = maxOf(arenaXp, earnedDisciplineXp)
+        val liveLevel = ChampionsLeaderboardMath.computeArenaLevel(liveXp)
+        return liveXp to liveLevel
+    }
+
+    @Synchronized
     fun syncAndGetState(
         userName: String,
         userPhotoUri: String,
         userStreakDays: Int,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
+        forceLiveRealUsersOnly: Boolean? = null,
+        liveFirebasePlayers: List<LeaderboardEntry> = emptyList(),
+        currentFirebaseUid: String? = null,
+        isCurrentUserAuthenticated: Boolean = true
     ): LeaderboardUiState {
         val today = epochDayForMillis(nowMillis)
         ensureInitialized(today, userStreakDays, nowMillis)
-        advanceRivalDriftIfNeeded(today)
         resetDailyBucketsIfNewDay(today)
         syncStreakBonusInternal(userStreakDays, today)
         syncArenaXpDeltaInternal(today)
 
+        val liveMode = forceLiveRealUsersOnly ?: isLiveRealUsersOnly()
+        if (liveMode) {
+            if (!isLiveRealUsersOnly()) {
+                prefs.edit().putBoolean(KEY_LIVE_REAL_USERS_ONLY, true).commit()
+            }
+            val (liveXp, liveLevel) = currentLiveXpAndLevel(nowMillis)
+            val wasEverTopThree = prefs.getBoolean(KEY_WAS_EVER_TOP_THREE, false)
+            val liveState = ChampionsLeaderboardMath.buildLiveRealUserLeaderboardState(
+                livePlayers = liveFirebasePlayers,
+                currentUid = currentFirebaseUid,
+                currentUserName = userName,
+                currentUserPhotoUri = userPhotoUri,
+                currentUserXp = liveXp,
+                currentUserLevel = liveLevel,
+                currentUserStreakDays = userStreakDays,
+                isCurrentUserAuthenticated = isCurrentUserAuthenticated,
+                wasEverTopThree = wasEverTopThree
+            )
+            val currentRank = liveState.currentUserEntry.rank
+            if (isCurrentUserAuthenticated && currentRank > 0 && liveState.totalParticipants >= 2) {
+                val prevBestRank = prefs.getInt(KEY_HIGHEST_RANK_ACHIEVED, Int.MAX_VALUE)
+                if (currentRank < prevBestRank) {
+                    prefs.edit().putInt(KEY_HIGHEST_RANK_ACHIEVED, currentRank).apply()
+                }
+                if (currentRank <= 3 && !wasEverTopThree) {
+                    prefs.edit().putBoolean(KEY_WAS_EVER_TOP_THREE, true).apply()
+                }
+            }
+            return liveState
+        }
+
+        advanceRivalDriftIfNeeded(today)
         val totalDriftDays = prefs.getInt(KEY_TOTAL_DRIFT_DAYS, 0)
         val firstInstallMillis = prefs.getLong(KEY_FIRST_INSTALL_MILLIS, nowMillis)
         val elapsedHours = ((nowMillis - firstInstallMillis).coerceAtLeast(0L)) / 3_600_000L
@@ -671,6 +904,7 @@ class ChampionsLeaderboardEngine(context: Context) {
 
         val score = prefs.getLong(KEY_USER_SCORE, ChampionsLeaderboardMath.STARTING_USER_SCORE)
         val wasEverTopThree = prefs.getBoolean(KEY_WAS_EVER_TOP_THREE, false)
+        val (liveXp, liveLevel) = currentLiveXpAndLevel(nowMillis)
         val state = ChampionsLeaderboardMath.buildLeaderboardState(
             userScore = score,
             userName = userName,
@@ -679,7 +913,16 @@ class ChampionsLeaderboardEngine(context: Context) {
             totalDriftDays = totalDriftDays,
             elapsedHours = elapsedHours,
             wasEverTopThree = wasEverTopThree
-        )
+        ).let { base ->
+            base.copy(
+                currentUserEntry = base.currentUserEntry.copy(
+                    level = liveLevel,
+                    xp = liveXp,
+                    isOnline = isCurrentUserAuthenticated,
+                    uid = currentFirebaseUid.orEmpty()
+                )
+            )
+        }
 
         val currentRank = state.currentUserEntry.rank
         val prevBestRank = prefs.getInt(KEY_HIGHEST_RANK_ACHIEVED, ChampionsLeaderboardMath.TOTAL_PARTICIPANTS)
@@ -1016,5 +1259,6 @@ class ChampionsLeaderboardEngine(context: Context) {
         private const val KEY_DAILY_VAULT_PTS = "champions_daily_vault_pts"
         private const val KEY_DAILY_TOOL_PTS = "champions_daily_tool_pts"
         private const val KEY_DAILY_TOOLS_SET = "champions_daily_tools_set"
+        private const val KEY_LIVE_REAL_USERS_ONLY = "champions_live_real_users_only"
     }
 }

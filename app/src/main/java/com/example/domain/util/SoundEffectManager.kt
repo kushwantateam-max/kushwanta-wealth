@@ -167,6 +167,11 @@ object SoundEffectManager {
         }
     }
 
+    internal fun playCustomTones(tones: List<ToneSpec>) {
+        if (!isEnabled || tones.isEmpty()) return
+        playTonesAsync(tones)
+    }
+
     private fun playTonesAsync(tones: List<ToneSpec>) {
         soundScope.launch {
             runCatching {

@@ -295,21 +295,44 @@ fun LeaderboardScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.EmojiEvents,
-                            contentDescription = null,
-                            tint = goldAccent,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Global Hall • ${numberFormatter.format(state.totalParticipants)} Players",
-                            color = secondaryText,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (state.isLiveRealUserMode) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF22C55E))
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            val playerWord = if (state.totalParticipants == 1) "Player" else "Players"
+                            Text(
+                                text = if (state.totalParticipants > 0) {
+                                    "Live Global Arena • ${numberFormatter.format(state.totalParticipants)} $playerWord"
+                                } else {
+                                    "Live Global Arena • Ready"
+                                },
+                                color = secondaryText,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.EmojiEvents,
+                                contentDescription = null,
+                                tint = goldAccent,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Global Hall • ${numberFormatter.format(state.totalParticipants)} Players",
+                                color = secondaryText,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
@@ -335,7 +358,11 @@ fun LeaderboardScreen(
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "#${numberFormatter.format(state.currentUserEntry.rank)}",
+                            text = if (state.currentUserEntry.rank > 0) {
+                                "#${numberFormatter.format(state.currentUserEntry.rank)}"
+                            } else {
+                                "Live"
+                            },
                             color = cyanAccent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -355,7 +382,7 @@ fun LeaderboardScreen(
             ) {
                 LeagueTierTabPill(
                     label = "All",
-                    subtitle = "1-1,500",
+                    subtitle = if (state.isLiveRealUserMode) "${state.totalParticipants} Live" else "1-1,500",
                     tierColor = cyanAccent,
                     selected = selectedTier == null,
                     isDark = isDark,
@@ -453,12 +480,22 @@ fun LeaderboardScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    if (showPodium && state.topThree.size >= 3) {
+                    if (state.isLiveRealUserMode && state.entries.isEmpty()) {
+                        item(key = "live_empty_state") {
+                            LiveArenaEmptyStateCard(
+                                isDark = isDark,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                accentColor = cyanAccent
+                            )
+                        }
+                    } else if (showPodium && state.topThree.isNotEmpty()) {
                         item(key = "royal_podium_stage") {
                             RoyalPodiumStage(
                                 first = state.topThree[0],
-                                second = state.topThree[1],
-                                third = state.topThree[2],
+                                second = state.topThree.getOrNull(1),
+                                third = state.topThree.getOrNull(2),
+                                isLiveRealUserMode = state.isLiveRealUserMode,
                                 isDark = isDark,
                                 numberFormatter = numberFormatter
                             )
@@ -468,11 +505,16 @@ fun LeaderboardScreen(
                     items(
                         items = listEntries,
                         key = { entry ->
-                            if (entry.isCurrentUser) "current_user_row" else "rival_${entry.name}"
+                            when {
+                                entry.isCurrentUser -> "current_user_row"
+                                entry.uid.isNotBlank() -> "live_${entry.uid}"
+                                else -> "rival_${entry.rank}_${entry.name}"
+                            }
                         }
                     ) { entry ->
                         LeaderboardRankRow(
                             entry = entry,
+                            isLiveRealUserMode = state.isLiveRealUserMode,
                             isDark = isDark,
                             numberFormatter = numberFormatter
                         )
@@ -482,6 +524,8 @@ fun LeaderboardScreen(
                 // --- Sticky Bottom "My Live Rank" Card ---
                 StickyMyRankCard(
                     entry = state.currentUserEntry,
+                    isLiveRealUserMode = state.isLiveRealUserMode,
+                    isCurrentUserAuthenticated = state.isCurrentUserAuthenticated,
                     isDark = isDark,
                     numberFormatter = numberFormatter,
                     onClick = scrollToCurrentUser,
@@ -564,10 +608,62 @@ private fun LeagueTierTabPill(
 }
 
 @Composable
+private fun LiveArenaEmptyStateCard(
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
+    accentColor: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (isDark) ObsidianCard else Color.White,
+        border = BorderStroke(
+            1.2.dp,
+            if (isDark) accentColor.copy(alpha = 0.35f) else LightSlateBorder
+        ),
+        shadowElevation = if (isDark) 8.dp else 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+            .testTag("leaderboard_live_empty_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.EmojiEvents,
+                contentDescription = "Live Global Arena",
+                tint = if (isDark) RoyalGold else Color(0xFFB45309),
+                modifier = Modifier.size(40.dp)
+            )
+            Text(
+                text = "100% Live Global Arena Active",
+                color = primaryText,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "All demo players and sample avatars are permanently removed. Sign in with Google or Email in Profile Hub to publish your live rank, Level, XP, and daily streak.",
+                color = secondaryText,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
 private fun RoyalPodiumStage(
     first: LeaderboardEntry,
-    second: LeaderboardEntry,
-    third: LeaderboardEntry,
+    second: LeaderboardEntry?,
+    third: LeaderboardEntry?,
+    isLiveRealUserMode: Boolean,
     isDark: Boolean,
     numberFormatter: NumberFormat
 ) {
@@ -615,17 +711,28 @@ private fun RoyalPodiumStage(
             verticalAlignment = Alignment.Bottom
         ) {
             // Rank #2 (Left - Platinum Silver)
-            PodiumColumn(
-                entry = second,
-                pedestalHeight = 92.dp,
-                avatarSize = 54.dp,
-                medalColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF64748B),
-                glowAlpha = 0.22f,
-                isFirstPlace = false,
-                isDark = isDark,
-                numberFormatter = numberFormatter,
-                modifier = Modifier.weight(1f)
-            )
+            if (second != null) {
+                PodiumColumn(
+                    entry = second,
+                    pedestalHeight = 92.dp,
+                    avatarSize = 54.dp,
+                    medalColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF64748B),
+                    glowAlpha = 0.22f,
+                    isFirstPlace = false,
+                    isLiveRealUserMode = isLiveRealUserMode,
+                    isDark = isDark,
+                    numberFormatter = numberFormatter,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                OpenPodiumSlot(
+                    rank = 2,
+                    pedestalHeight = 92.dp,
+                    medalColor = if (isDark) Color(0xFFE2E8F0) else Color(0xFF64748B),
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             // Rank #1 (Center - Royal Gold Crown)
             PodiumColumn(
@@ -635,22 +742,95 @@ private fun RoyalPodiumStage(
                 medalColor = if (isDark) RoyalGold else Color(0xFFD97706),
                 glowAlpha = 0.26f * crownPulse,
                 isFirstPlace = true,
+                isLiveRealUserMode = isLiveRealUserMode,
                 isDark = isDark,
                 numberFormatter = numberFormatter,
                 modifier = Modifier.weight(1.12f)
             )
 
             // Rank #3 (Right - Warm Bronze)
-            PodiumColumn(
-                entry = third,
-                pedestalHeight = 76.dp,
-                avatarSize = 52.dp,
-                medalColor = if (isDark) Color(0xFFE08E45) else Color(0xFFB45309),
-                glowAlpha = 0.20f,
-                isFirstPlace = false,
-                isDark = isDark,
-                numberFormatter = numberFormatter,
-                modifier = Modifier.weight(1f)
+            if (third != null) {
+                PodiumColumn(
+                    entry = third,
+                    pedestalHeight = 76.dp,
+                    avatarSize = 52.dp,
+                    medalColor = if (isDark) Color(0xFFE08E45) else Color(0xFFB45309),
+                    glowAlpha = 0.20f,
+                    isFirstPlace = false,
+                    isLiveRealUserMode = isLiveRealUserMode,
+                    isDark = isDark,
+                    numberFormatter = numberFormatter,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                OpenPodiumSlot(
+                    rank = 3,
+                    pedestalHeight = 76.dp,
+                    medalColor = if (isDark) Color(0xFFE08E45) else Color(0xFFB45309),
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpenPodiumSlot(
+    rank: Int,
+    pedestalHeight: Dp,
+    medalColor: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val subText = if (isDark) Color(0xFF94A3B8) else LightSubtitleInk
+    val pedestalBottom = if (isDark) ObsidianElevated else Color(0xFFF8FAFC)
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(medalColor.copy(alpha = 0.08f))
+                .border(1.2.dp, medalColor.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "#$rank",
+                color = medalColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "Open Seat",
+            color = subText,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(pedestalHeight)
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
+                .background(Brush.verticalGradient(listOf(medalColor.copy(alpha = 0.08f), pedestalBottom)))
+                .border(
+                    width = 1.dp,
+                    color = medalColor.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Rank #$rank",
+                color = subText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -664,6 +844,7 @@ private fun PodiumColumn(
     medalColor: Color,
     glowAlpha: Float,
     isFirstPlace: Boolean,
+    isLiveRealUserMode: Boolean,
     isDark: Boolean,
     numberFormatter: NumberFormat,
     modifier: Modifier = Modifier
@@ -704,7 +885,8 @@ private fun PodiumColumn(
                     entry = entry,
                     size = avatarSize,
                     ringColor = medalColor,
-                    ringWidth = if (isFirstPlace) 2.5.dp else 2.dp
+                    ringWidth = if (isFirstPlace) 2.5.dp else 2.dp,
+                    isLiveRealUserMode = isLiveRealUserMode
                 )
             }
 
@@ -758,13 +940,27 @@ private fun PodiumColumn(
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = numberFormatter.format(entry.score),
+                    text = if (isLiveRealUserMode) {
+                        "${numberFormatter.format(entry.xp)} XP"
+                    } else {
+                        numberFormatter.format(entry.score)
+                    },
                     color = scoreColor,
-                    fontSize = if (isFirstPlace) 14.sp else 12.5.sp,
+                    fontSize = if (isFirstPlace) 13.5.sp else 12.sp,
                     fontWeight = FontWeight.Black,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1
                 )
+                if (isLiveRealUserMode) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Lv.${entry.level}",
+                        color = nameColor.copy(alpha = 0.85f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -798,6 +994,7 @@ private fun PodiumColumn(
 @Composable
 private fun LeaderboardRankRow(
     entry: LeaderboardEntry,
+    isLiveRealUserMode: Boolean,
     isDark: Boolean,
     numberFormatter: NumberFormat
 ) {
@@ -857,7 +1054,8 @@ private fun LeaderboardRankRow(
                 entry = entry,
                 size = 42.dp,
                 ringColor = tierColor.copy(alpha = 0.85f),
-                ringWidth = 1.5.dp
+                ringWidth = 1.5.dp,
+                isLiveRealUserMode = isLiveRealUserMode
             )
 
             Spacer(modifier = Modifier.width(10.dp))
@@ -892,16 +1090,10 @@ private fun LeaderboardRankRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = entry.leagueTier.title,
+                        text = if (isLiveRealUserMode) "Lv.${entry.level}" else entry.leagueTier.title,
                         color = tierColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = " • ${entry.regionBadge}",
-                        color = subColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
@@ -917,6 +1109,24 @@ private fun LeaderboardRankRow(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
                     )
+                    if (isLiveRealUserMode) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (entry.isOnline) "• Online" else "• ${formatRelativeLastActive(entry.lastActiveMillis)}",
+                            color = if (entry.isOnline) Color(0xFF22C55E) else subColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = if (entry.isOnline) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        Text(
+                            text = " • ${entry.regionBadge}",
+                            color = subColor,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                 }
             }
 
@@ -924,7 +1134,11 @@ private fun LeaderboardRankRow(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = numberFormatter.format(entry.score),
+                    text = if (isLiveRealUserMode) {
+                        "${numberFormatter.format(entry.xp)} XP"
+                    } else {
+                        numberFormatter.format(entry.score)
+                    },
                     color = scoreColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -939,6 +1153,8 @@ private fun LeaderboardRankRow(
 @Composable
 private fun StickyMyRankCard(
     entry: LeaderboardEntry,
+    isLiveRealUserMode: Boolean,
+    isCurrentUserAuthenticated: Boolean,
     isDark: Boolean,
     numberFormatter: NumberFormat,
     onClick: () -> Unit,
@@ -973,7 +1189,8 @@ private fun StickyMyRankCard(
                 entry = entry,
                 size = 46.dp,
                 ringColor = if (isDark) NeonMint else Color(0xFF00695C),
-                ringWidth = 2.dp
+                ringWidth = 2.dp,
+                isLiveRealUserMode = isLiveRealUserMode
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -1006,7 +1223,7 @@ private fun StickyMyRankCard(
                             )
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
-                                text = entry.leagueTier.title,
+                                text = if (isLiveRealUserMode) "Lv.${entry.level}" else entry.leagueTier.title,
                                 color = tierColor,
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -1016,8 +1233,13 @@ private fun StickyMyRankCard(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val rankText = when {
+                        isLiveRealUserMode && !isCurrentUserAuthenticated -> "Sign in to Rank"
+                        entry.rank > 0 -> "Rank #${numberFormatter.format(entry.rank)}"
+                        else -> "Syncing Rank"
+                    }
                     Text(
-                        text = "Rank #${numberFormatter.format(entry.rank)}",
+                        text = rankText,
                         color = if (isDark) NeonMint else Color(0xFF00695C),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Black,
@@ -1048,7 +1270,11 @@ private fun StickyMyRankCard(
 
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = numberFormatter.format(entry.score),
+                    text = if (isLiveRealUserMode) {
+                        "${numberFormatter.format(entry.xp)} XP"
+                    } else {
+                        numberFormatter.format(entry.score)
+                    },
                     color = scoreColor,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Black,
@@ -1064,7 +1290,8 @@ private fun PlayerAvatarBadge(
     entry: LeaderboardEntry,
     size: Dp,
     ringColor: Color,
-    ringWidth: Dp
+    ringWidth: Dp,
+    isLiveRealUserMode: Boolean = false
 ) {
     val isDark = LocalIsDarkTheme.current
     val context = LocalContext.current
@@ -1093,19 +1320,19 @@ private fun PlayerAvatarBadge(
             .border(ringWidth, ringColor, CircleShape)
     }
 
-    Box(
-        modifier = badgeModifier,
-        contentAlignment = Alignment.Center
-    ) {
-        if (entry.isCurrentUser) {
-            Text(
-                text = entry.initials,
-                color = Color.White,
-                fontSize = (size.value * 0.35f).sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1
-            )
+    Box(modifier = Modifier.size(size)) {
+        Box(
+            modifier = badgeModifier,
+            contentAlignment = Alignment.Center
+        ) {
             if (entry.photoUri.isNotBlank() && !photoLoadFailed) {
+                Text(
+                    text = entry.initials,
+                    color = Color.White,
+                    fontSize = (size.value * 0.35f).sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
                 AsyncImage(
                     model = ImageRequest.Builder(context)
                         .data(entry.photoUri)
@@ -1118,11 +1345,8 @@ private fun PlayerAvatarBadge(
                         .fillMaxSize()
                         .clip(CircleShape)
                 )
-            }
-        } else {
-            val portraitIdx = entry.portraitIndex
-            if (portraitIdx != null) {
-                val resId = portraitDrawables[portraitIdx.mod(portraitDrawables.size)]
+            } else if (!isLiveRealUserMode && !entry.isCurrentUser && entry.portraitIndex != null) {
+                val resId = portraitDrawables[entry.portraitIndex.mod(portraitDrawables.size)]
                 Image(
                     painter = painterResource(id = resId),
                     contentDescription = "${entry.name} Portrait",
@@ -1132,7 +1356,7 @@ private fun PlayerAvatarBadge(
                         .clip(CircleShape)
                 )
             } else {
-                val badgeText = if (entry.rank % 2 == 0) {
+                val badgeText = if (!isLiveRealUserMode && !entry.isCurrentUser && entry.rank % 2 == 0) {
                     entry.initials.take(1)
                 } else {
                     entry.initials
@@ -1146,6 +1370,32 @@ private fun PlayerAvatarBadge(
                 )
             }
         }
+
+        if (isLiveRealUserMode && entry.isOnline) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size((size.value * 0.25f).coerceIn(9f, 14f).dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF22C55E))
+                    .border(
+                        1.5.dp,
+                        if (isDark) ObsidianCard else Color.White,
+                        CircleShape
+                    )
+            )
+        }
+    }
+}
+
+private fun formatRelativeLastActive(lastActiveMillis: Long): String {
+    if (lastActiveMillis <= 0L) return "Offline"
+    val diffSec = ((System.currentTimeMillis() - lastActiveMillis) / 1000L).coerceAtLeast(0L)
+    return when {
+        diffSec < 60L -> "Active now"
+        diffSec < 3600L -> "Active ${diffSec / 60L}m ago"
+        diffSec < 86400L -> "Active ${diffSec / 3600L}h ago"
+        else -> "Active ${diffSec / 86400L}d ago"
     }
 }
 

@@ -1,0 +1,1295 @@
+# KUSHWANTA ANDROID APPLICATION
+# ROYAL LUDO ONLINE
+# MASTER IMPLEMENTATION PROMPT — PART 3 OF 3
+
+## FINAL IMPLEMENTATION — ROYAL GOLD COIN ECONOMY, AUTOMATIC REPLENISHMENT, ARENA PROGRESSION, MATCH HISTORY, COMPLETE INTEGRATION AND STRICT ZERO-AD POLICY
+
+---
+
+# 1. PROJECT MISSION
+
+You are continuing the development of ROYAL LUDO ONLINE inside the EXISTING KUSHWANTA Android application.
+
+PART 1 established the Royal Ludo brand identity, UI, Games Hub integration, navigation, profile screens, lobby design, board design, chat interface and architectural foundations.
+
+PART 2 implemented the Firebase player registration, unique Player IDs, multiplayer rooms, matchmaking, friends, invitations, real-time lobby chat, live in-game chat, Ludo game engine, turn synchronization and reconnection functionality.
+
+Your mission in PART 3 is to complete the remaining Royal Ludo systems and integrate the entire feature into a polished, stable and fully functional experience.
+
+This is the FINAL IMPLEMENTATION STAGE.
+
+Implement:
+
+1. Persistent Royal Gold Coin Wallet.
+2. Exactly 1,000 first-time entry bonus.
+3. Automatic 72-hour coin replenishment eligibility.
+4. Exactly 500 replenishment coins.
+5. Coin transaction history.
+6. Free Play and coin-enabled play foundations.
+7. Royal Ludo Arena XP.
+8. Arena Level progression.
+9. Game-specific player statistics.
+10. Match History.
+11. Match Result integration.
+12. Complete integration and regression testing.
+13. Strict zero-ad enforcement throughout Royal Ludo.
+
+IMPORTANT:
+
+ROYAL LUDO ONLINE MUST BE COMPLETELY AD-FREE.
+
+Do not show advertisements anywhere inside the Royal Ludo feature.
+
+Complete ONLY PART 3.
+
+Do not create another Android application.
+
+Do not replace the existing KUSHWANTA architecture.
+
+Do not automatically proceed to any additional implementation stage.
+
+---
+
+# 2. STRICT PROTECTION OF THE EXISTING APPLICATION
+
+Before modifying anything, inspect the complete existing project and verify the actual implementation status of PART 1 and PART 2.
+
+Reuse existing implementations wherever possible.
+
+Do not rebuild working features unnecessarily.
+
+## Existing technology
+
+- Native Android.
+- Kotlin.
+- Jetpack Compose.
+- Material 3.
+- Existing Firebase Authentication.
+- Existing Firebase Realtime Database.
+- Kotlin Coroutines.
+- StateFlow.
+- Existing application architecture.
+
+## Existing Firebase Database
+
+Use the existing Firebase Realtime Database:
+
+`https://kushwanta-wealth-default-rtdb.asia-southeast1.firebasedatabase.app`
+
+Existing important paths include:
+
+`/users/{uid}`
+
+`/leaderboard/{uid}`
+
+Royal Ludo paths introduced in PART 2 may include:
+
+`/ludoProfiles/{uid}`
+
+`/playerIdRegistry/{playerId}`
+
+`/ludoPresence/{uid}`
+
+`/ludoRooms/{roomId}`
+
+`/ludoFriends/{uid}/{friendUid}`
+
+`/ludoStatistics/{uid}`
+
+`/ludoLeaderboard/{uid}`
+
+Inspect the actual database structure before making changes.
+
+Do not duplicate existing paths.
+
+Do not overwrite unrelated user records.
+
+Do not delete existing fields.
+
+Use narrowly scoped Firebase updates and transactions wherever necessary.
+
+## Protected modules
+
+Preserve all existing functionality:
+
+1. Firebase Authentication.
+2. Google Sign-In.
+3. Email/Password login.
+4. ProfileSyncManager.kt.
+5. Existing Firebase initialization.
+6. Existing user profiles.
+7. Existing Finance Tools.
+8. Existing 3D Card Vault.
+9. Existing Global Champions Leaderboard.
+10. Existing Milestone Popups.
+11. Existing Elite Hub.
+12. Existing Mind Arena.
+13. Existing three free games.
+14. Existing seven locked games.
+15. Existing streak and unlock systems.
+16. Existing AdMob integration.
+17. Existing Unity Ads integration.
+18. Existing Games Hub navigation.
+19. Existing application themes.
+20. All working PART 1 and PART 2 functionality.
+
+Never rewrite unrelated modules.
+
+---
+
+# 3. ABSOLUTE ZERO-AD POLICY — ROYAL LUDO MUST NEVER SHOW ADS
+
+THIS IS A STRICT PRODUCT REQUIREMENT.
+
+ROYAL LUDO ONLINE MUST BE COMPLETELY AD-FREE.
+
+The user explicitly does not want advertisements in this online multiplayer game.
+
+## Absolutely prohibited inside Royal Ludo
+
+Do not display or trigger:
+
+- AdMob banner advertisements.
+- AdMob interstitial advertisements.
+- AdMob rewarded advertisements.
+- Unity Ads banner advertisements.
+- Unity Ads interstitial advertisements.
+- Unity Ads rewarded advertisements.
+- Native advertisements.
+- App-open advertisements.
+- Mediation advertisements.
+- Third-party advertising SDK placements.
+- Promotional advertising cards.
+- Advertisement placeholders.
+- Advertisement loading screens.
+- Advertisements disguised as game rewards.
+- Advertisements shown after a match.
+- Advertisements shown when returning to the lobby.
+- Advertisements shown when opening or closing the game.
+- Advertisements shown during reconnecting.
+- Advertisements shown during matchmaking.
+- Advertisements shown while using chat.
+- Advertisements shown on the game board.
+
+Do not introduce any new advertising SDK.
+
+Do not add any new advertising dependency.
+
+Do not add any advertisement placement to Royal Ludo.
+
+## Screens and locations that must remain ad-free
+
+The following Royal Ludo locations must contain absolutely no advertisements:
+
+1. Royal Ludo Games Hub card and its game-specific presentation.
+2. Royal Ludo Home Screen.
+3. Royal Ludo Player Profile.
+4. Royal Ludo Coin Wallet.
+5. Private Room.
+6. Public Matchmaking.
+7. Multiplayer Lobby.
+8. Friends Screen.
+9. Friend Requests.
+10. Invitation Popups.
+11. Lobby Chat.
+12. Active Ludo Board.
+13. Live In-Game Chat.
+14. Dice and Token Movement.
+15. Reconnection Screen.
+16. Match Result Screen.
+17. Match History.
+18. Royal Ludo Leaderboard.
+19. Game Settings.
+20. All Royal Ludo loading, error, empty and confirmation states.
+
+No advertisement may appear over, inside, before, during, or after these Royal Ludo experiences.
+
+## Protect advertisements elsewhere in KUSHWANTA
+
+The existing application may already use AdMob and Unity Ads in unrelated sections.
+
+Preserve their existing configuration and functionality.
+
+Do not:
+
+- Delete existing AdMob integration.
+- Delete existing Unity Ads integration.
+- Change existing advertisement IDs.
+- Replace existing test IDs.
+- Modify existing global ad configuration unnecessarily.
+- Break advertising in other KUSHWANTA sections.
+
+Implement a clear and centralized Royal Ludo ad-exclusion boundary.
+
+All Royal Ludo screens and navigation destinations must remain outside the existing advertising display and trigger flows.
+
+If the application has global ad callbacks or automatic ad triggers, explicitly exclude every Royal Ludo destination.
+
+Do not modify unrelated ad placements.
+
+## Verification
+
+Inspect the complete Royal Ludo navigation and lifecycle.
+
+Verify that opening, playing, chatting, completing, leaving and reopening Royal Ludo never triggers an advertisement.
+
+Search the Royal Ludo feature package for all ad-related SDK calls and dependencies.
+
+Remove or prevent Royal Ludo-specific ad calls without damaging the application's other advertising functionality.
+
+Do not claim zero-ad verification unless the relevant code paths have actually been inspected and tested.
+
+---
+
+# 4. ROYAL GOLD COIN SYSTEM
+
+Implement the persistent virtual coin economy according to the following exact rules.
+
+COIN NAME:
+
+`ROYAL GOLD COINS`
+
+COIN TYPE:
+
+Non-purchasable, non-transferable virtual gameplay credits.
+
+These coins are not real money.
+
+They have no cash value.
+
+They cannot be withdrawn, transferred to another player, exchanged for money or cryptocurrency, or used for betting.
+
+## First-time bonus
+
+Every authenticated user must receive exactly:
+
+`1,000 ROYAL GOLD COINS`
+
+This bonus is granted only once per Firebase UID.
+
+### First-entry workflow
+
+When an authenticated user enters Royal Ludo for the first time:
+
+1. Verify the Firebase UID.
+2. Check the existing Royal Ludo coin wallet.
+3. Check the first-time bonus status.
+4. If no wallet or bonus record exists, initialize the wallet.
+5. Grant exactly 1,000 coins.
+6. Record the initial bonus transaction.
+7. Mark the first-time bonus as permanently claimed.
+8. Display the updated wallet balance.
+
+The first-time bonus must never be granted again because of:
+
+- Reopening Royal Ludo.
+- Logging out.
+- Logging in again.
+- Reinstalling the application.
+- Opening the same account on another device.
+- Repeated navigation.
+- Firebase reconnection.
+- App process recreation.
+
+Use Firebase UID as the permanent ownership identity.
+
+Use transaction-safe and idempotent operations.
+
+Never initialize a second wallet for the same UID.
+
+Never grant the initial bonus twice.
+
+---
+
+# 5. EXACT 72-HOUR REPLENISHMENT SYSTEM
+
+This is a mandatory coin-system rule.
+
+When the user's Royal Gold Coin balance reaches exactly zero, begin a 72-hour replenishment cooldown.
+
+After 72 hours have elapsed, the user becomes eligible for exactly:
+
+`500 ROYAL GOLD COINS`
+
+The 500 coins must be credited automatically on the next eligible Royal Ludo entry.
+
+## Exact workflow
+
+### Step 1 — Balance reaches zero
+
+When the confirmed coin balance becomes exactly zero:
+
+- Record the zero-balance timestamp.
+- Start the 72-hour cooldown.
+- Store the cooldown information persistently.
+- Do not grant coins immediately.
+
+### Step 2 — During the cooldown
+
+While the 72-hour period is incomplete:
+
+- Show the remaining time.
+- Display a clear coin replenishment countdown.
+- Do not grant replenishment early.
+- Do not reset the timer when the app is reopened.
+- Do not reset the timer when the user logs out and logs in again.
+- Do not restart the timer because of Firebase reconnection.
+
+### Step 3 — After 72 hours
+
+Once the 72-hour period has elapsed:
+
+- Mark the wallet eligible for replenishment.
+- Do not grant coins repeatedly.
+- Wait until the next eligible Royal Ludo entry.
+
+### Step 4 — Next eligible game entry
+
+When the user next opens Royal Ludo:
+
+1. Read the authenticated UID.
+2. Read the persistent wallet.
+3. Verify that the balance is still exactly zero.
+4. Verify that the first-time bonus has already been handled.
+5. Verify that the cooldown has elapsed.
+6. Verify that this replenishment has not already been granted.
+7. Grant exactly 500 coins.
+8. Record a unique transaction.
+9. Update the wallet balance.
+10. Clear the completed cooldown state.
+11. Display a replenishment success message.
+
+### Step 5 — Repeat cycle
+
+The next 72-hour cooldown must begin only after the newly replenished coins are completely consumed and the balance reaches exactly zero again.
+
+## Important restrictions
+
+Never grant replenishment if the user has a positive coin balance.
+
+Never grant multiple 500-coin bonuses for the same cooldown.
+
+Never grant coins merely because the app is reopened.
+
+Never use a local-only preference as the permanent reward record.
+
+Never rely on an unprotected UI button to grant coins.
+
+Never allow a duplicate Firebase request to create duplicate replenishment.
+
+Use persistent wallet state and transaction-safe idempotency.
+
+---
+
+# 6. ZERO-BALANCE FREE PLAY
+
+A zero coin balance must never prevent a user from playing Royal Ludo.
+
+FREE PLAY must remain available.
+
+When the user's balance is zero:
+
+- Show the coin-empty state.
+- Show the replenishment countdown if applicable.
+- Show the Free Play option.
+- Allow the user to join a compatible Free Play match.
+- Allow the user to create or join a private Free Play room.
+- Allow the user to invite friends.
+- Allow the user to use lobby chat.
+- Allow the user to use live in-game chat.
+- Allow the user to complete matches normally.
+
+Do not block online gameplay because the wallet is empty.
+
+Do not force users to purchase coins.
+
+Do not require advertisements to access Free Play.
+
+Do not require an advertisement to replenish coins.
+
+---
+
+# 7. COIN-ENABLED GAME OPTION
+
+Preserve the coin-enabled gameplay option established in PART 1.
+
+The coin-enabled option must use a clearly disclosed fixed virtual coin entry cost if configured.
+
+Use a centralized configuration:
+
+`coinEntryCost`
+
+Inspect the existing project for an already agreed value.
+
+If no entry cost has been specified, do not invent or silently hardcode one.
+
+Keep the coin-enabled entry option disabled or clearly marked as not configured until the application owner provides the entry cost.
+
+Free Play must remain fully functional.
+
+When an entry cost is configured:
+
+1. Display the exact cost before confirmation.
+2. Verify sufficient wallet balance.
+3. Deduct the fixed cost exactly once.
+4. Record the debit transaction.
+5. Prevent duplicate deductions.
+6. Do not deduct coins if joining or room creation fails before the entry is confirmed.
+7. Do not deduct twice because of network retries.
+8. Clearly show the updated balance.
+
+There must be:
+
+- No player-to-player coin transfers.
+- No pooled stakes.
+- No winner-takes-stakes system.
+- No betting.
+- No cash prizes.
+- No withdrawals.
+- No real-money conversion.
+- No cryptocurrency conversion.
+- No coin purchases.
+- No rewarded-ad coin bonuses.
+
+Do not invent winner payouts or coin rewards.
+
+---
+
+# 8. PERSISTENT COIN WALLET AND TRANSACTION HISTORY
+
+Suggested database structure:
+
+`/ludoWallets/{uid}`
+
+Suggested fields:
+
+- uid
+- balance
+- firstBonusClaimed
+- firstBonusGrantedAt
+- zeroBalanceSince
+- replenishmentEligibleAt
+- lastReplenishmentAt
+- lastTransactionId
+- walletCreatedAt
+- updatedAt
+
+Suggested transaction path:
+
+`/ludoCoinTransactions/{uid}/{transactionId}`
+
+Each transaction should contain:
+
+- transactionId
+- uid
+- type
+- amount
+- balanceBefore
+- balanceAfter
+- reason
+- roomId, when relevant
+- createdAt
+- idempotencyKey
+
+Supported transaction types may include:
+
+- FIRST_TIME_BONUS
+- REPLENISHMENT
+- MATCH_ENTRY_DEBIT
+
+Only implement transaction types that are actually used.
+
+## Wallet requirements
+
+- Persistent balance.
+- Correct transaction history.
+- Idempotent operations.
+- Duplicate prevention.
+- Consistent before-and-after balances.
+- Safe concurrent updates.
+- Proper error handling.
+- Accurate countdown.
+- No negative balance.
+- No fabricated transactions.
+
+Use Firebase transactions for balance-sensitive operations where supported.
+
+Use a unique idempotency key for each logical reward or debit.
+
+Do not calculate a new wallet balance independently on multiple devices and overwrite the confirmed value.
+
+The Firebase record must remain the persistent source of wallet state.
+
+---
+
+# 9. COIN SYSTEM USER INTERFACE
+
+Connect the existing PART 1 Coin Wallet UI to the real wallet repository.
+
+Implement:
+
+## A. Coin Balance Card
+
+Display:
+
+- Royal Gold Coins label.
+- Actual wallet balance.
+- Premium coin icon.
+- Updated balance animation.
+- Transaction History access.
+
+## B. First-Time Bonus
+
+After the initial 1,000-coin credit:
+
+Display a clear success message:
+
+"Welcome to Royal Ludo! You have received 1,000 Royal Gold Coins."
+
+Do not display this message again after the bonus has already been claimed.
+
+## C. Replenishment Countdown
+
+When the balance reaches zero:
+
+Display:
+
+- Coin balance: 0.
+- 72-hour replenishment countdown.
+- Expected eligibility time.
+- Free Play button.
+
+## D. Replenishment Success
+
+After a successful 500-coin grant, display:
+
+"500 Royal Gold Coins have been added to your wallet."
+
+Show the actual updated balance.
+
+Do not show a success message if the transaction failed.
+
+## E. Transaction History
+
+Show:
+
+- Transaction type.
+- Amount.
+- Previous balance.
+- Updated balance.
+- Date and time.
+- Related match or room, where applicable.
+
+Use clear positive and negative transaction presentation.
+
+Do not display invented history.
+
+---
+
+# 10. ARENA XP AND LEVEL PROGRESSION
+
+Implement the Royal Ludo-specific Arena progression system.
+
+Keep it separate from the existing KUSHWANTA main XP and level system.
+
+Suggested database fields:
+
+- arenaXp
+- arenaLevel
+- totalMatches
+- wins
+- losses
+- draws
+- lastArenaUpdateAt
+
+Suggested database path:
+
+`/ludoProfiles/{uid}`
+
+Use the existing Royal Ludo profile structure.
+
+Do not overwrite unrelated profile fields.
+
+## XP system
+
+Award game-specific Arena XP based on actual completed matches.
+
+The progression system must support:
+
+- Match completion XP.
+- Winner XP.
+- Other result categories only when explicitly defined.
+- Level progression.
+- XP progress bar.
+- Next-level requirement.
+- Level-up notification.
+
+Inspect existing PART 1 and PART 2 configuration for any agreed XP values.
+
+If exact XP values or level thresholds are not configured, create a centralized configurable progression table rather than inventing inconsistent values in multiple screens.
+
+Clearly document the configured values.
+
+Do not award XP for:
+
+- Opening the app.
+- Reopening a match result screen.
+- Reconnecting.
+- Repeated Firebase listeners.
+- Duplicate match-result events.
+- An uncompleted match.
+
+## Match result processing
+
+Only a confirmed completed match may produce progression updates.
+
+Use a unique match ID and an idempotent result-processing record.
+
+Prevent the same match from awarding XP multiple times.
+
+Update:
+
+- Arena XP.
+- Arena Level.
+- Wins.
+- Losses.
+- Draws.
+- Total Matches.
+
+Use transaction-safe or equivalent concurrency-safe updates.
+
+---
+
+# 11. ARENA LEVEL SYSTEM
+
+Create a clear Royal Ludo-specific level progression.
+
+Display:
+
+- Current Arena Level.
+- Current XP.
+- XP required for the next level.
+- Progress percentage.
+- Level-up state.
+- Previous level and new level where relevant.
+
+Use the existing PART 1 Arena Level UI.
+
+Do not change the main KUSHWANTA user level.
+
+Keep the Royal Ludo Arena progression independent.
+
+## Level-up experience
+
+When a player earns enough confirmed XP:
+
+1. Calculate the correct new Arena Level.
+2. Update the persistent profile.
+3. Preserve any excess XP.
+4. Prevent duplicate level-up processing.
+5. Display a premium level-up animation.
+6. Show the new level.
+7. Update the profile screen.
+
+Do not display a level-up celebration if the confirmed database update has not succeeded.
+
+Use the existing Royal Ludo design identity:
+
+- Deep Obsidian.
+- Electric Cyan.
+- Royal Gold.
+- Premium glass surfaces.
+- Refined animation.
+
+---
+
+# 12. MATCH HISTORY
+
+Implement persistent Royal Ludo match history.
+
+Suggested database path:
+
+`/ludoMatchHistory/{uid}/{matchId}`
+
+Store only confirmed completed match records.
+
+Suggested fields:
+
+- matchId
+- roomId
+- gameMode
+- playerCapacity
+- playerUids
+- playerNames
+- playerIds
+- playerColors
+- winnerUid
+- finalPositions
+- result
+- matchDuration
+- startedAt
+- completedAt
+- arenaXpEarned
+- coinEntryCost, when applicable
+- matchType
+
+Do not store unnecessary duplicated information.
+
+## Match History Screen
+
+Display:
+
+- Match date.
+- Classic or Quick Mode.
+- Two-player or Four-player format.
+- Win, Loss or Draw.
+- Opponent names.
+- Player colors.
+- Match duration.
+- XP earned.
+- Coin entry cost only when applicable.
+
+Provide:
+
+- Recent Matches.
+- Match Details.
+- Empty History State.
+- Loading State.
+- Error State.
+
+Use pagination or limited recent-history loading.
+
+Do not load unlimited history at once.
+
+Do not display fake match records.
+
+Do not modify unrelated KUSHWANTA transaction history.
+
+---
+
+# 13. MATCH RESULT INTEGRATION
+
+Connect the actual PART 2 match-completion system to the existing PART 1 Match Result screen.
+
+When a match is completed:
+
+1. Confirm the final game state.
+2. Confirm the winner or draw according to the implemented rules.
+3. Create a unique match-result processing record.
+4. Update game-specific statistics exactly once.
+5. Update Arena XP exactly once.
+6. Update Arena Level if required.
+7. Update match history.
+8. Update any applicable coin debit record only if it was already confirmed.
+9. Display the actual result.
+10. Provide Return to Lobby.
+11. Provide Play Again where supported.
+12. Provide View Profile.
+
+Never process the same match result twice.
+
+Never invent a winner.
+
+Never award XP for an incomplete match.
+
+Never award coins as a winner payout.
+
+## Result screen presentation
+
+Display:
+
+- Winner profile.
+- Player standings.
+- Actual game mode.
+- Match duration.
+- Confirmed result.
+- Arena XP earned.
+- Updated Arena Level.
+- Updated statistics.
+- Updated coin balance, when applicable.
+
+Keep the entire result screen ad-free.
+
+Returning to the Lobby must not trigger an advertisement.
+
+---
+
+# 14. ROYAL LUDO LEADERBOARD
+
+Connect the Royal Ludo-specific leaderboard to actual game statistics.
+
+Suggested path:
+
+`/ludoLeaderboard/{uid}`
+
+Use real confirmed statistics.
+
+Possible ranking fields:
+
+- wins
+- totalMatches
+- arenaXp
+- arenaLevel
+- lastUpdatedAt
+
+Use a consistent ranking policy.
+
+Do not fabricate player rankings.
+
+Do not allow a client to arbitrarily change another player's ranking.
+
+Do not overwrite:
+
+`/leaderboard/{uid}`
+
+Keep the existing Global Champions Leaderboard unchanged.
+
+If the existing application provides a leaderboard component, reuse its design conventions without merging incompatible data schemas.
+
+---
+
+# 15. ROYAL LUDO PROFILE FINAL INTEGRATION
+
+Complete the existing PART 1 Player Profile.
+
+Display:
+
+- Real profile photograph.
+- Actual account display name.
+- Permanent KSH Player ID.
+- Arena Level.
+- Arena XP.
+- XP progress.
+- Total Matches.
+- Wins.
+- Losses.
+- Draws.
+- Win rate calculated from actual statistics.
+- Current Royal Gold Coin balance.
+- Recent Match History.
+- Online/Offline status.
+
+Use actual Firebase data.
+
+Do not display fabricated values.
+
+Do not change the user's existing main KUSHWANTA profile information.
+
+Provide proper loading and unavailable states.
+
+---
+
+# 16. FINAL GAME HUB INTEGRATION
+
+Verify Royal Ludo remains integrated into the existing Games Hub as the additional game introduced in PART 1.
+
+Access configuration:
+
+`royalLudoLocked = false`
+
+Keep Royal Ludo unlocked.
+
+Do not automatically lock it.
+
+Preserve:
+
+- Existing three free games.
+- Existing seven locked games.
+- Existing streak-based unlock rules.
+- Existing seven-day Royal Crown reward.
+- Existing Games Hub layout and navigation.
+
+Do not modify the existing game's access conditions.
+
+The application owner may explicitly request a future Royal Ludo lock configuration.
+
+Until that instruction is provided, keep Royal Ludo accessible to authenticated users.
+
+---
+
+# 17. COMPLETE CHAT AND MULTIPLAYER REGRESSION
+
+Do not replace the working PART 2 multiplayer or chat implementation.
+
+Verify that all these features still work after PART 3:
+
+- Unique Player IDs.
+- Player registration.
+- Public matchmaking.
+- Private room creation.
+- Room code joining.
+- Two-player mode.
+- Four-player mode.
+- Classic Mode.
+- Quick Mode.
+- Friend requests.
+- Friend list.
+- Game invitations.
+- Lobby chat.
+- Active-game chat.
+- Emoji messages.
+- Floating chat panel.
+- Dice synchronization.
+- Token movement.
+- Turn validation.
+- Winner detection.
+- Reconnection.
+- Match completion.
+
+## Live chat must remain functional
+
+During an active match:
+
+- All room members can send messages.
+- All room members can receive messages.
+- Actual sender names and profile images are shown.
+- Messages synchronize in real time.
+- The Ludo board remains visible when chat opens.
+- The current game state is preserved.
+- Chat does not accidentally trigger game actions.
+- Reconnection restores the correct chat and match state.
+
+Do not add voice chat.
+
+Do not introduce a microphone SDK.
+
+Do not add an external chat service.
+
+Keep lobby chat and active-game chat separate.
+
+---
+
+# 18. FIREBASE SECURITY AND DATA INTEGRITY
+
+Review existing database rules before modifying them.
+
+Preserve existing application rules.
+
+Add only the minimum Royal Ludo rules required for the new wallet, XP, statistics and match history.
+
+Requirements:
+
+1. Users can read their own wallet.
+2. Users cannot arbitrarily grant themselves coins.
+3. Users cannot modify another user's wallet.
+4. Duplicate first-time bonuses must be prevented.
+5. Duplicate replenishments must be prevented.
+6. Coin balance cannot become negative.
+7. Wallet transaction records must be associated with the correct UID.
+8. Match-result processing must be idempotent.
+9. XP updates must not be duplicated.
+10. Match history must be associated with the correct player.
+11. Users cannot arbitrarily modify another user's statistics.
+12. Existing multiplayer room permissions must remain intact.
+13. Existing private chat permissions must remain intact.
+14. Existing unrelated user records must remain unchanged.
+
+Use Firebase transactions and database validation where appropriate.
+
+Never make the database publicly writable.
+
+Do not claim that client-only operations are completely cheat-proof.
+
+Because this architecture does not use a trusted server-side economy service, document any remaining limitations around client-generated timestamps, reward validation and transaction authorization honestly.
+
+Do not introduce Cloud Functions, a custom backend server, Firestore, or another database service.
+
+Do not deploy production Firebase rules automatically without the user's explicit authorization.
+
+---
+
+# 19. USER EXPERIENCE AND VISUAL QUALITY
+
+Maintain the established KUSHWANTA and Royal Ludo identity.
+
+DARK MODE:
+
+- Deep Obsidian.
+- Electric Cyan.
+- Royal Gold.
+- Premium dark surfaces.
+
+LIGHT MODE:
+
+- White Glassmorphism.
+- Clean neutral backgrounds.
+- Refined accent colors.
+- Readable typography.
+
+All screens must support both themes.
+
+Use the existing theme preference.
+
+Do not create an independent theme system.
+
+Implement:
+
+- Smooth coin balance updates.
+- Replenishment countdown.
+- Coin bonus animation.
+- Level-up celebration.
+- Match result transition.
+- Loading states.
+- Error states.
+- Empty states.
+- Accessible controls.
+- Proper keyboard and system insets.
+- Responsive board and layouts.
+
+Avoid unnecessary animations and excessive background work.
+
+Keep gameplay smooth.
+
+---
+
+# 20. PERFORMANCE AND LIFECYCLE
+
+Review the complete Royal Ludo feature for:
+
+- Excessive Firebase listeners.
+- Duplicate ViewModels.
+- Repeated database writes.
+- Unnecessary full-object updates.
+- Memory leaks.
+- Unbounded history loading.
+- Unnecessary background tasks.
+- Incorrect lifecycle collection.
+- UI state inconsistencies.
+- Duplicate transaction processing.
+
+Use Kotlin Coroutines and StateFlow according to the existing architecture.
+
+Do not execute Firebase operations directly inside Composable functions.
+
+Use repository and ViewModel layers.
+
+Do not create a new listener during every recomposition.
+
+Remove listeners at the appropriate lifecycle boundary.
+
+Do not interrupt an active multiplayer match when the user opens the wallet or profile.
+
+---
+
+# 21. REQUIRED TESTING
+
+Create or update automated tests for the new PART 3 functionality.
+
+## Coin wallet tests
+
+1. First-time wallet creation.
+2. Exactly 1,000 initial coins.
+3. Duplicate initial bonus prevention.
+4. Reopening the app does not grant another bonus.
+5. Logout and login do not grant another bonus.
+6. Same UID on another device does not receive another initial bonus.
+7. Positive balance does not trigger replenishment.
+8. Zero balance starts the 72-hour cooldown.
+9. Reopening the app does not reset the cooldown.
+10. Replenishment is not granted before 72 hours.
+11. Replenishment becomes eligible after 72 hours.
+12. Exactly 500 coins are granted on the next eligible entry.
+13. Duplicate replenishment requests are rejected.
+14. A second cooldown begins only after the new balance reaches zero.
+15. Wallet balance never becomes negative.
+16. Failed entry does not create an incorrect debit.
+17. Duplicate debit requests do not deduct twice.
+18. Free Play works with zero coins.
+
+Use controlled clock/time abstractions in tests.
+
+Do not wait 72 real hours to verify the cooldown logic.
+
+## XP and level tests
+
+1. Completed match awards configured XP.
+2. Incomplete match awards no XP.
+3. Duplicate match result does not award duplicate XP.
+4. Level-up calculation.
+5. Excess XP preservation.
+6. Correct level progress display.
+7. Main KUSHWANTA XP remains unchanged.
+
+## Match history tests
+
+1. Completed match creates history.
+2. Incomplete match does not create completed history.
+3. Duplicate completion does not create duplicate records.
+4. Correct game mode is stored.
+5. Correct opponent information is displayed.
+6. Correct result is displayed.
+7. Pagination or limited history loading works.
+
+## Zero-ad verification
+
+Inspect all Royal Ludo code paths and verify:
+
+- No AdMob display calls.
+- No Unity Ads display calls.
+- No rewarded-ad calls.
+- No interstitial calls.
+- No banner calls.
+- No app-open ad triggers.
+- No ad placeholders.
+- No ad trigger after match completion.
+- No ad trigger when returning to the lobby.
+- No ad trigger during matchmaking.
+- No ad trigger in chat.
+- No ad trigger during reconnecting.
+- Existing advertisements elsewhere in KUSHWANTA remain intact.
+
+---
+
+# 22. FULL END-TO-END MULTIPLAYER VERIFICATION
+
+Where the environment permits, use two or more independent authenticated sessions.
+
+Verify the complete flow:
+
+1. A new authenticated user enters Royal Ludo.
+2. The first-time wallet receives exactly 1,000 coins.
+3. The player receives a persistent KSH Player ID.
+4. The player creates a private room.
+5. Another user joins the room.
+6. Both players see the same lobby.
+7. Both players mark Ready.
+8. The host starts the match.
+9. The Ludo board opens on both sessions.
+10. Both players see synchronized dice and token movements.
+11. Both players can exchange live text messages.
+12. Both players can exchange emoji messages.
+13. Opening chat does not interrupt the match.
+14. Reconnection restores the match.
+15. Match completion records the correct result.
+16. Arena XP is updated exactly once.
+17. Match history is updated correctly.
+18. Coin transactions are recorded correctly where applicable.
+19. Both players can return to the lobby.
+20. No advertisement is displayed anywhere during the Royal Ludo experience.
+
+Do not claim two-device verification unless it was actually performed.
+
+Clearly report any integration tests that could not be executed.
+
+---
+
+# 23. COMPLETE PROJECT REGRESSION TESTING
+
+Before declaring PART 3 complete:
+
+1. Run the actual available Gradle build.
+2. Fix errors introduced by PART 3.
+3. Verify Kotlin compilation.
+4. Verify resource generation.
+5. Verify navigation.
+6. Verify Firebase initialization.
+7. Verify Google Sign-In.
+8. Verify Email/Password authentication.
+9. Verify ProfileSyncManager.kt remains intact.
+10. Verify all three existing free games.
+11. Verify all seven existing locked games.
+12. Verify the existing streak system.
+13. Verify the Royal Crown reward remains intact.
+14. Verify Finance Tools.
+15. Verify 3D Card Vault.
+16. Verify Elite Hub.
+17. Verify the existing Global Champions Leaderboard.
+18. Verify existing AdMob integration outside Royal Ludo.
+19. Verify existing Unity Ads integration outside Royal Ludo.
+20. Verify Royal Ludo remains unlocked.
+21. Verify Royal Ludo is completely ad-free.
+22. Verify Dark Mode.
+23. Verify Light Mode.
+24. Verify existing application navigation.
+25. Verify no unrelated database records were overwritten.
+
+Do not claim that the build succeeded unless the actual build was run and passed.
+
+Do not silently rewrite unrelated files to hide pre-existing errors.
+
+---
+
+# 24. FINAL IMPLEMENTATION REPORT
+
+After implementation, provide a concise but complete report containing:
+
+1. Royal Gold Coin Wallet implementation.
+2. First-time 1,000-coin bonus implementation.
+3. 72-hour replenishment implementation.
+4. Exact 500-coin replenishment implementation.
+5. Free Play implementation.
+6. Coin-enabled play configuration status.
+7. Coin transaction history implementation.
+8. Arena XP implementation.
+9. Arena Level implementation.
+10. Match History implementation.
+11. Match Result integration.
+12. Royal Ludo Leaderboard integration.
+13. Strict zero-ad implementation.
+14. Firebase database paths added or modified.
+15. Firebase security rules changes.
+16. New files created.
+17. Existing files modified.
+18. Automated tests executed.
+19. Actual Gradle build result.
+20. Multiplayer verification result.
+21. Zero-ad verification result.
+22. Known limitations.
+23. Any unresolved issues.
+
+Clearly separate:
+
+- Implemented and verified.
+- Implemented but not integration-tested.
+- Not implemented.
+- Blocked by a pre-existing issue.
+
+Never fabricate successful test results.
+
+---
+
+# 25. STRICT COMPLETION AND STOPPING RULE
+
+THIS IS PART 3 OF 3.
+
+Complete ONLY PART 3.
+
+Do not begin unrelated development.
+
+Do not change the existing KUSHWANTA application architecture.
+
+Do not modify existing advertising integrations outside Royal Ludo.
+
+Do not show advertisements anywhere inside Royal Ludo.
+
+Do not automatically lock Royal Ludo.
+
+Do not modify the existing three free games or seven locked games.
+
+Complete the coin wallet, reward system, Arena progression, match history, final integration and testing.
+
+Run the actual available Gradle build.
+
+Inspect all modified files.
+
+Verify the complete Royal Ludo experience.
+
+After successful completion, stop and wait for the user's next instruction.
+
+Display this exact final message:
+
+"PART 3 COMPLETED — ROYAL GOLD COIN WALLET, 1,000 FIRST-TIME BONUS, 72-HOUR REPLENISHMENT, 500-COIN AUTOMATIC GRANT, FREE PLAY, ARENA XP, LEVEL PROGRESSION, MATCH HISTORY, MATCH RESULTS AND FINAL ROYAL LUDO INTEGRATION HAVE BEEN IMPLEMENTED AND CHECKED.
+
+STRICT ZERO-AD POLICY: ROYAL LUDO ONLINE DOES NOT DISPLAY ADS. EXISTING ADMOB AND UNITY ADS INTEGRATIONS OUTSIDE ROYAL LUDO HAVE BEEN PRESERVED.
+
+Please review the final implementation and testing report.
+
+ALL THREE IMPLEMENTATION STAGES ARE NOW COMPLETE."
+
+Do not generate additional implementation prompts automatically.
+
+Do not claim completion of any feature that was not actually implemented and verified.
+
+The final product must be a polished, stable, premium, genuinely playable online multiplayer Ludo experience inside the existing KUSHWANTA Android application.
+
+Preserve existing functionality, protect user data, enforce the zero-ad policy throughout Royal Ludo, and verify the complete implementation before stopping.

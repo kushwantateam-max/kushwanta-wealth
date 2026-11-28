@@ -146,13 +146,26 @@ import com.example.data.model.BudgetEntity
 import com.example.data.model.SavingsGoalEntity
 import com.example.data.model.TransactionEntity
 import com.example.data.model.TransactionType
+import com.example.data.prefs.AppPreferences
 import com.example.domain.util.SoundEffectManager
+import com.example.mindarena.cardgames.navigation.CardGamesNavHost
+import com.example.mindarena.ludo.config.RoyalLudoAccessConfig
+import com.example.mindarena.ludo.navigation.RoyalLudoNavHost
+import com.example.mindarena.ludo.ui.home.RoyalLudoGameCard
+import com.example.mindarena.shared.ui.CardGamesHubCard
+import com.example.mindarena.shared.ui.SnakesLaddersHubCard
+import com.example.mindarena.snakesladders.navigation.SnakesLaddersNavHost
+import com.example.mindarena.social.domain.PendingSocialGameJoin
+import com.example.mindarena.social.domain.SpectatableGameSuite
+import com.example.mindarena.social.viewmodel.ActiveSocialGameRoomContext
 import com.example.ui.theme.DarkCanvasBg
 import com.example.ui.theme.DarkSurfaceElevated
 import com.example.ui.theme.DarkTextPrimary
 import com.example.ui.theme.DarkTextSecondary
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonMint
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1837,14 +1850,57 @@ private fun ArenaHubCoreEmblem(
 @Composable
 fun KushwantaMindArenaScreen(
     onFullScreenGameChanged: (Boolean) -> Unit = {},
+    pendingSocialGameJoin: PendingSocialGameJoin? = null,
+    onConsumePendingSocialGameJoin: () -> Unit = {},
+    onOpenSocialHub: (() -> Unit)? = null,
+    socialBadgeCount: Int = 0,
+    onActiveRoomContextChanged: ((ActiveSocialGameRoomContext?) -> Unit)? = null,
+    onActiveBoardSpectatableMatchChanged: ((SpectatableGameSuite?, String?) -> Unit)? = null,
+    onActivelyPlayingBoardChanged: ((Boolean) -> Unit)? = null,
+    spectatorCount: Int = 0,
+    onOpenSpectatorList: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var arenaSnapshot by remember { mutableStateOf(ArenaProgressStore.loadSnapshot(context)) }
     var activeGameId by remember { mutableStateOf<ArenaGameId?>(null) }
+    var isRoyalLudoOpen by remember { mutableStateOf(false) }
+    var isSnakesLaddersOpen by remember { mutableStateOf(false) }
+    var isCardGamesOpen by remember { mutableStateOf(false) }
+    var pendingLudoInviteRoomId by remember { mutableStateOf<String?>(null) }
+    var pendingSlInviteRoomId by remember { mutableStateOf<String?>(null) }
+    var pendingCardInviteRoomId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(activeGameId) {
-        onFullScreenGameChanged(activeGameId != null)
+    LaunchedEffect(pendingSocialGameJoin) {
+        val req = pendingSocialGameJoin ?: return@LaunchedEffect
+        activeGameId = null
+        when (req.gameSuite.trim().uppercase()) {
+            "SNAKES_LADDERS" -> {
+                isRoyalLudoOpen = false
+                isCardGamesOpen = false
+                pendingSlInviteRoomId = req.roomId
+                isSnakesLaddersOpen = true
+            }
+            "CARD_GAMES", "GO_FISH", "CRAZY_EIGHT", "MEMORY_MATCH" -> {
+                isRoyalLudoOpen = false
+                isSnakesLaddersOpen = false
+                pendingCardInviteRoomId = req.roomId
+                isCardGamesOpen = true
+            }
+            else -> {
+                isSnakesLaddersOpen = false
+                isCardGamesOpen = false
+                pendingLudoInviteRoomId = req.roomId
+                isRoyalLudoOpen = true
+            }
+        }
+        onConsumePendingSocialGameJoin()
+    }
+
+    LaunchedEffect(activeGameId, isRoyalLudoOpen, isSnakesLaddersOpen, isCardGamesOpen) {
+        onFullScreenGameChanged(
+            activeGameId != null || isRoyalLudoOpen || isSnakesLaddersOpen || isCardGamesOpen
+        )
     }
     DisposableEffect(Unit) {
         onDispose { onFullScreenGameChanged(false) }
@@ -1858,9 +1914,69 @@ fun KushwantaMindArenaScreen(
         arenaSnapshot = synced
     }
 
-    BackHandler(enabled = activeGameId != null) {
+    BackHandler(enabled = activeGameId != null && !isRoyalLudoOpen && !isSnakesLaddersOpen && !isCardGamesOpen) {
         activeGameId = null
         arenaSnapshot = ArenaProgressStore.loadSnapshot(context)
+    }
+
+    if (isRoyalLudoOpen) {
+        RoyalLudoNavHost(
+            onExitToMindArena = {
+                arenaSnapshot = ArenaProgressStore.loadSnapshot(context)
+                isRoyalLudoOpen = false
+            },
+            pendingInviteRoomId = pendingLudoInviteRoomId,
+            onPendingInviteConsumed = { pendingLudoInviteRoomId = null },
+            showInternalInvitationDialog = onOpenSocialHub == null,
+            onOpenSocialHub = onOpenSocialHub,
+            onActiveRoomContextChanged = onActiveRoomContextChanged,
+            onActiveBoardSpectatableMatchChanged = onActiveBoardSpectatableMatchChanged,
+            onActivelyPlayingBoardChanged = onActivelyPlayingBoardChanged,
+            spectatorCount = spectatorCount,
+            onOpenSpectatorList = onOpenSpectatorList,
+            modifier = modifier
+        )
+        return
+    }
+
+    if (isSnakesLaddersOpen) {
+        SnakesLaddersNavHost(
+            onExitToMindArena = {
+                arenaSnapshot = ArenaProgressStore.loadSnapshot(context)
+                isSnakesLaddersOpen = false
+            },
+            pendingInviteRoomId = pendingSlInviteRoomId,
+            onPendingInviteConsumed = { pendingSlInviteRoomId = null },
+            showInternalInvitationDialog = onOpenSocialHub == null,
+            onOpenSocialHub = onOpenSocialHub,
+            onActiveRoomContextChanged = onActiveRoomContextChanged,
+            onActiveBoardSpectatableMatchChanged = onActiveBoardSpectatableMatchChanged,
+            onActivelyPlayingBoardChanged = onActivelyPlayingBoardChanged,
+            spectatorCount = spectatorCount,
+            onOpenSpectatorList = onOpenSpectatorList,
+            modifier = modifier
+        )
+        return
+    }
+
+    if (isCardGamesOpen) {
+        CardGamesNavHost(
+            onExitToMindArena = {
+                arenaSnapshot = ArenaProgressStore.loadSnapshot(context)
+                isCardGamesOpen = false
+            },
+            pendingInviteRoomId = pendingCardInviteRoomId,
+            onPendingInviteConsumed = { pendingCardInviteRoomId = null },
+            showInternalInvitationDialog = onOpenSocialHub == null,
+            onOpenSocialHub = onOpenSocialHub,
+            onActiveRoomContextChanged = onActiveRoomContextChanged,
+            onActiveBoardSpectatableMatchChanged = onActiveBoardSpectatableMatchChanged,
+            onActivelyPlayingBoardChanged = onActivelyPlayingBoardChanged,
+            spectatorCount = spectatorCount,
+            onOpenSpectatorList = onOpenSpectatorList,
+            modifier = modifier
+        )
+        return
     }
 
     when (activeGameId) {
@@ -2015,6 +2131,97 @@ fun KushwantaMindArenaScreen(
                 val nextEnabled = !arenaSnapshot.soundAndHapticEnabled
                 arenaSnapshot = ArenaProgressStore.setSoundAndHapticEnabled(context, nextEnabled)
             }
+        )
+
+        if (onOpenSocialHub != null) {
+            Surface(
+                onClick = onOpenSocialHub,
+                shape = RoundedCornerShape(16.dp),
+                color = DarkSurfaceElevated,
+                border = BorderStroke(1.dp, ArenaGold.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("arena_hub_social_entry_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Public,
+                            contentDescription = "Friends and Social",
+                            tint = ArenaCyan,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "Friends, Chat & Live Spectators",
+                                color = DarkTextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "KSH ID requests • 1:1 DM • Play Invites • Watch Live",
+                                color = DarkTextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (socialBadgeCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = ArenaGold
+                        ) {
+                            Text(
+                                text = if (socialBadgeCount > 99) "99+" else socialBadgeCount.toString(),
+                                color = Color.Black,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val ludoAccessState = remember(arenaSnapshot.levelInfo.level) {
+            val isAuth = runCatching {
+                val hasFirebase = FirebaseApp.getApps(context).isNotEmpty() &&
+                    FirebaseAuth.getInstance().currentUser?.let { !it.isAnonymous } == true
+                hasFirebase || AppPreferences(context).isSignedIn.value
+            }.getOrDefault(false)
+            RoyalLudoAccessConfig.evaluateAccess(
+                isAuthenticated = isAuth,
+                arenaLevel = arenaSnapshot.levelInfo.level
+            )
+        }
+
+        RoyalLudoGameCard(
+            accessState = ludoAccessState,
+            onOpenRoyalLudo = { isRoyalLudoOpen = true }
+        )
+
+        SnakesLaddersHubCard(
+            accessState = ludoAccessState,
+            onOpenSnakesLadders = { isSnakesLaddersOpen = true }
+        )
+
+        CardGamesHubCard(
+            accessState = ludoAccessState,
+            onOpenCardGames = { isCardGamesOpen = true }
         )
 
         Row(

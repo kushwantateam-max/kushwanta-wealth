@@ -108,6 +108,9 @@ import com.example.data.model.TransactionType
 import com.example.data.model.TransactionWithDetails
 import com.example.data.prefs.AppStrings
 import com.example.domain.calculator.FinanceCalculators
+import com.example.mindarena.social.domain.PendingSocialGameJoin
+import com.example.mindarena.social.domain.SpectatableGameSuite
+import com.example.mindarena.social.viewmodel.ActiveSocialGameRoomContext
 import com.example.ui.components.GlassCard
 import com.example.ui.components.ImpulseCooldownHubCard
 import com.example.ui.components.KushwantaMindArenaHubCard
@@ -148,6 +151,15 @@ fun CalculatorsScreen(
     onFullScreenGameActiveChanged: (Boolean) -> Unit = {},
     initialToolId: String? = null,
     onInitialToolConsumed: () -> Unit = {},
+    pendingSocialGameJoin: PendingSocialGameJoin? = null,
+    onConsumePendingSocialGameJoin: () -> Unit = {},
+    onOpenSocialHub: (() -> Unit)? = null,
+    socialBadgeCount: Int = 0,
+    onActiveRoomContextChanged: ((ActiveSocialGameRoomContext?) -> Unit)? = null,
+    onActiveBoardSpectatableMatchChanged: ((SpectatableGameSuite?, String?) -> Unit)? = null,
+    onActivelyPlayingBoardChanged: ((Boolean) -> Unit)? = null,
+    spectatorCount: Int = 0,
+    onOpenSpectatorList: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val accentColor = LocalAccentColor.current
@@ -352,7 +364,16 @@ fun CalculatorsScreen(
                 )
                 "warranty" -> ToolWarrantyVault()
                 "mind_arena" -> KushwantaMindArenaScreen(
-                    onFullScreenGameChanged = { isArenaGameActive = it }
+                    onFullScreenGameChanged = { isArenaGameActive = it },
+                    pendingSocialGameJoin = pendingSocialGameJoin,
+                    onConsumePendingSocialGameJoin = onConsumePendingSocialGameJoin,
+                    onOpenSocialHub = onOpenSocialHub,
+                    socialBadgeCount = socialBadgeCount,
+                    onActiveRoomContextChanged = onActiveRoomContextChanged,
+                    onActiveBoardSpectatableMatchChanged = onActiveBoardSpectatableMatchChanged,
+                    onActivelyPlayingBoardChanged = onActivelyPlayingBoardChanged,
+                    spectatorCount = spectatorCount,
+                    onOpenSpectatorList = onOpenSpectatorList
                 )
                 "emi" -> ToolEmiAmortization(viewModel = viewModel)
                 "interest" -> ToolInterestCalculator(viewModel = viewModel)

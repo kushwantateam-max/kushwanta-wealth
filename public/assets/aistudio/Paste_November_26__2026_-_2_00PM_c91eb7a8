@@ -1,0 +1,1507 @@
+# KUSHWANTA ANDROID APPLICATION
+# ROYAL LUDO ONLINE
+# MASTER IMPLEMENTATION PROMPT — PART 2 OF 3
+
+## COMPLETE FIREBASE REAL-TIME MULTIPLAYER SYSTEM, PLAYER REGISTRATION, UNIQUE PLAYER IDs, FRIENDS, INVITATIONS, LIVE CHAT, LUDO GAME ENGINE AND MATCH SYNCHRONIZATION
+
+---
+
+# 1. PROJECT MISSION
+
+You are continuing development of ROYAL LUDO ONLINE inside the EXISTING KUSHWANTA Android application.
+
+PART 1 has established the Royal Ludo visual identity, design system, Games Hub integration, Home Screen, Player Profile UI, Lobby UI, Board UI, Friends UI, Chat UI, Results UI, navigation foundations, and architectural interfaces.
+
+Your mission in PART 2 is to transform these prepared screens and interfaces into a genuinely functional online multiplayer game.
+
+This is a production-oriented implementation task.
+
+Do not merely create decorative screens, mock data, simulated online players, fake chat messages, or nonfunctional buttons.
+
+Implement actual Firebase Realtime Database synchronization, real player registration, room management, friends, invitations, game-state synchronization, legal move validation, and live text messaging.
+
+Complete ONLY PART 2.
+
+Do not begin PART 3 automatically.
+
+The user will review and approve PART 2 before providing PART 3.
+
+---
+
+# 2. MANDATORY EXISTING PROJECT PROTECTION
+
+Before modifying anything, inspect the complete current Android project.
+
+Confirm the actual implementation status of PART 1.
+
+If a required PART 1 screen, model, repository interface, or navigation component is missing, identify it and make only the minimum compatible correction needed for PART 2.
+
+Do not unnecessarily rebuild PART 1.
+
+## Existing technology stack
+
+- Native Android.
+- Kotlin.
+- Jetpack Compose.
+- Material 3.
+- Kotlin Coroutines.
+- StateFlow.
+- Existing Firebase Authentication.
+- Existing Firebase Realtime Database.
+- Existing application theme and navigation architecture.
+
+## Existing authentication
+
+Google Sign-In and Email/Password authentication are already implemented.
+
+Existing authentication integration:
+
+`ProfileSyncManager.kt`
+
+Use the currently authenticated Firebase UID.
+
+Never create another login system.
+
+Never request users to register again specifically for Royal Ludo.
+
+## Existing Firebase Realtime Database
+
+Use the existing database instance and configuration.
+
+Database URL:
+
+`https://kushwanta-wealth-default-rtdb.asia-southeast1.firebasedatabase.app`
+
+Existing important paths:
+
+`/users/{uid}`
+
+`/leaderboard/{uid}`
+
+Existing profile fields include:
+
+- name
+- photoUrl
+- rank
+- level
+- xp
+- streak
+- isOnline
+
+Inspect the existing Firebase initialization and repository patterns before implementation.
+
+Do not create a duplicate Firebase application instance.
+
+## Protected modules
+
+Never damage, replace, delete, or unnecessarily rewrite:
+
+1. Firebase Authentication.
+2. Google Sign-In.
+3. Email/Password login.
+4. ProfileSyncManager.kt.
+5. Firebase initialization.
+6. Existing user profile records.
+7. Existing `/users/{uid}` data.
+8. Existing `/leaderboard/{uid}` data.
+9. Finance Tools.
+10. 3D Card Vault.
+11. Global Champions Leaderboard.
+12. Milestone Popups.
+13. Elite Hub.
+14. Existing Mind Arena.
+15. Existing three free games.
+16. Existing seven locked games.
+17. Existing game-unlock and streak systems.
+18. Existing AdMob integration.
+19. Existing Unity Ads integration.
+20. Existing Games Hub navigation.
+21. Existing application themes.
+
+Never overwrite an existing database object with a partial object if it would delete fields maintained by another feature.
+
+Use carefully scoped child updates.
+
+---
+
+# 3. ROYAL LUDO ACCESS CONTROL — PRESERVE PART 1 REQUIREMENTS
+
+The existing Games Hub contains three free games and seven locked games.
+
+Preserve all existing access rules.
+
+Royal Ludo is an additional game.
+
+Its current development configuration must remain:
+
+`royalLudoLocked = false`
+
+Requirements:
+
+- Royal Ludo must remain unlocked.
+- Both the application owner and regular authenticated users must be able to open and test it.
+- Do not apply the existing seven locked games' streak conditions to Royal Ludo.
+- Do not count Royal Ludo as one of the existing three free games.
+- Do not modify the existing seven locked games.
+- Never automatically lock Royal Ludo.
+- Keep the centralized future access-control configuration introduced in PART 1.
+- Only change access status when explicitly instructed by the application owner.
+
+Do not implement the seven-day Royal Crown reward in this stage. Its existing KUSHWANTA streak integration must remain untouched.
+
+---
+
+# 4. PLAYER REGISTRATION AND UNIQUE KSH PLAYER ID
+
+Every authenticated KUSHWANTA user must have a persistent Royal Ludo player profile.
+
+Use the existing Firebase UID as the permanent account identity.
+
+## Unique Player ID format
+
+`KSH-XXXXXX`
+
+Where XXXXXX represents exactly six numeric digits.
+
+Examples of format only:
+
+`KSH-482731`
+
+`KSH-193624`
+
+These are examples, not preassigned IDs.
+
+## Registration workflow
+
+When an authenticated user first opens Royal Ludo:
+
+1. Read the existing Firebase UID.
+2. Read the existing KUSHWANTA profile information.
+3. Check whether a Royal Ludo profile already exists.
+4. If it exists, load it without creating another profile.
+5. If it does not exist, create a new profile.
+6. Generate a six-digit candidate Player ID.
+7. Reserve the candidate using a Firebase Realtime Database transaction on its unique registry entry.
+8. If another user already owns the ID, generate another candidate and retry safely.
+9. After successful reservation, create the Royal Ludo profile.
+10. Preserve the same Player ID permanently.
+
+Never generate a new Player ID every time the game opens.
+
+Never replace an existing Player ID during login.
+
+Never use a display name as the permanent account identity.
+
+## Profile data
+
+Create an isolated game profile containing:
+
+- uid
+- playerId
+- displayName
+- photoUrl
+- createdAt
+- lastSeenAt
+- isOnline
+- totalMatches
+- wins
+- losses
+- draws
+- arenaLevel
+- arenaXp
+- currentRoomId
+
+Use actual available profile information.
+
+If the user's profile photo or display name is unavailable, show a clean fallback avatar or name without inventing a real identity.
+
+## Suggested database paths
+
+`/ludoProfiles/{uid}`
+
+`/playerIdRegistry/{playerId}`
+
+A registry entry must map a unique Player ID to its owner UID.
+
+Implement ID reservation using a transaction at the individual candidate registry entry.
+
+Only the authenticated owner may create or modify their own profile, subject to the necessary field validation.
+
+Do not allow one user to reserve an ID for another UID.
+
+Use safe retry handling for ID collisions and interrupted registration.
+
+If profile creation fails after ID reservation, provide a recoverable registration state rather than silently creating conflicting IDs.
+
+---
+
+# 5. PLAYER PROFILE SYNCHRONIZATION
+
+Connect the Royal Ludo profile to the existing KUSHWANTA authenticated identity.
+
+Use:
+
+- Existing Firebase UID.
+- Existing display name.
+- Existing profile photograph.
+- Existing account information.
+
+Keep Royal Ludo-specific game statistics separate from the main application profile.
+
+Do not overwrite existing fields such as:
+
+- rank
+- level
+- xp
+- streak
+- isOnline
+
+If Royal Ludo needs its own Arena XP and game-specific level, store those values under the Royal Ludo profile.
+
+Do not silently redefine the main KUSHWANTA XP system.
+
+Provide a clean repository interface for profile reads and narrowly scoped profile updates.
+
+---
+
+# 6. ONLINE PRESENCE SYSTEM
+
+Implement actual online/offline presence using Firebase Realtime Database.
+
+Suggested path:
+
+`/ludoPresence/{uid}`
+
+Suggested fields:
+
+- isOnline
+- lastSeenAt
+- currentRoomId
+- connectionState
+
+Use Firebase Realtime Database connection state:
+
+`/.info/connected`
+
+Use `onDisconnect()` where appropriate.
+
+Requirements:
+
+1. Mark the authenticated player online when the game becomes active and the Firebase connection is available.
+2. Mark the player offline when the connection is lost or the authenticated session ends.
+3. Maintain a trustworthy last-seen timestamp.
+4. Handle app background and foreground lifecycle transitions.
+5. Avoid writing presence repeatedly without a reason.
+6. Remove stale room presence references where safely possible.
+7. Do not overwrite the existing global `/users/{uid}/isOnline` field without understanding and preserving its existing owner and behavior.
+
+Display online/offline indicators in Friends, Lobby, Invitations, and Player Profiles.
+
+Do not fabricate online player counts.
+
+Use server timestamps where supported by Firebase Realtime Database.
+
+Handle temporary connection loss without incorrectly treating every short interruption as a permanent player departure.
+
+---
+
+# 7. MULTIPLAYER ROOM ARCHITECTURE
+
+Implement actual multiplayer rooms using Firebase Realtime Database.
+
+Suggested paths:
+
+`/ludoRooms/{roomId}`
+
+`/ludoRoomMembers/{roomId}/{uid}`
+
+`/ludoRoomInvitations/{uid}/{invitationId}`
+
+`/ludoMatchmaking/{queueKey}/{uid}`
+
+Use a consistent room model.
+
+## Room types
+
+1. Public Room.
+2. Private Room.
+
+## Player capacity
+
+Support:
+
+- 2-player matches.
+- 4-player matches.
+
+## Game modes
+
+### CLASSIC MODE
+
+- Four tokens per player.
+- Traditional Ludo gameplay.
+- Supports two or four players.
+
+### QUICK MODE
+
+- One token per player.
+- Shorter gameplay.
+- Supports two or four players.
+
+## Room data model
+
+Include fields such as:
+
+- roomId
+- roomCode
+- hostUid
+- roomType
+- gameMode
+- maxPlayers
+- roomStatus
+- createdAt
+- updatedAt
+- currentTurnUid
+- members
+- readyPlayers
+- selectedColors
+- gameState
+- winnerUid
+
+Use appropriate typed Kotlin data models.
+
+Do not use loosely structured untyped maps throughout the application.
+
+## Room lifecycle
+
+Support the following states:
+
+- WAITING
+- READY
+- STARTING
+- IN_PROGRESS
+- COMPLETED
+- CANCELLED
+- EXPIRED
+
+Implement valid state transitions.
+
+Do not allow a completed room to restart accidentally.
+
+Do not allow two hosts to start the same room simultaneously.
+
+Use transactions or equivalent concurrency-safe operations for room membership and state transitions.
+
+---
+
+# 8. CREATE PRIVATE ROOM
+
+Implement a fully functional Create Private Room workflow.
+
+Host must be able to:
+
+1. Select 2 Players or 4 Players.
+2. Select Classic or Quick Mode.
+3. Create a private room.
+4. Receive a unique room code.
+5. View the lobby.
+6. Invite friends.
+7. See joining players.
+8. See ready status.
+9. Start the match when valid conditions are satisfied.
+
+## Room code
+
+Generate a short, human-readable room code.
+
+Avoid ambiguous characters where practical.
+
+Room codes must be unique among active rooms.
+
+Never rely only on the room code as authorization.
+
+Always verify authenticated UID and actual room membership.
+
+A private room must not be joinable merely because a client guesses its database path.
+
+---
+
+# 9. JOIN PRIVATE ROOM
+
+Implement a working Join Room screen.
+
+Requirements:
+
+- Enter room code.
+- Validate code format.
+- Search for the corresponding active room.
+- Check room status.
+- Check available capacity.
+- Check whether the player is already a member.
+- Prevent duplicate membership.
+- Assign an available token color.
+- Add the authenticated player safely.
+- Display an understandable error if the room is full, expired, unavailable, or invalid.
+
+Use clear loading, success, and failure states.
+
+Do not create fake rooms to make the screen appear populated.
+
+---
+
+# 10. PUBLIC MATCHMAKING
+
+Implement functional public matchmaking.
+
+Players must be matched according to:
+
+- Selected game mode.
+- Selected player capacity.
+- Available compatible rooms.
+- Room status.
+- Player availability.
+
+Use the existing Firebase Realtime Database.
+
+Suggested queue structure:
+
+`/ludoMatchmaking/{gameMode}_{playerCapacity}/{uid}`
+
+Requirements:
+
+1. Add the authenticated player to the correct queue.
+2. Search for a compatible waiting room.
+3. Join a valid room if space exists.
+4. Create a room if no suitable room is available.
+5. Prevent the same UID from joining multiple active queue entries.
+6. Remove queue entries after successful joining or cancellation.
+7. Handle simultaneous matching attempts safely.
+8. Allow the user to cancel matchmaking.
+9. Show a genuine searching state.
+10. Do not fabricate opponents.
+
+Do not show a fake countdown that implies a confirmed match.
+
+If no other player is available, clearly show that the system is waiting for another player.
+
+Never start a multiplayer match with fabricated remote players.
+
+---
+
+# 11. HOST AND LOBBY CONTROLS
+
+Connect the existing PART 1 Lobby UI to real Firebase room data.
+
+The host must be able to:
+
+- View all current players.
+- Select player capacity before match start.
+- Select game mode before match start.
+- Invite friends.
+- See ready states.
+- Remove an unready or unwanted member before the match starts, where allowed.
+- Start the match when all required conditions are met.
+- Cancel the room before the match begins.
+
+Players must be able to:
+
+- Select an available token color.
+- Change their color before the match begins.
+- Mark themselves Ready.
+- Cancel Ready status before match start.
+- Leave the lobby before the match begins.
+
+## Token colors
+
+- Blue.
+- Red.
+- Green.
+- Yellow.
+
+Prevent two players from selecting the same color in a room.
+
+Assign colors safely and consistently.
+
+## Start Match validation
+
+Before starting:
+
+- Verify the host UID.
+- Verify the room is still active.
+- Verify the required number of players has joined.
+- Verify all required players are ready.
+- Verify all token colors are unique.
+- Verify the game mode and capacity.
+- Initialize the game state exactly once.
+
+Do not permit a non-host to start the room.
+
+Do not start a partially filled 4-player room as a 4-player match.
+
+For a 2-player room, use the appropriate two-player board configuration and opposing token colors.
+
+---
+
+# 12. FRIEND SYSTEM
+
+Implement an actual Firebase-backed Friends system.
+
+Suggested paths:
+
+`/ludoFriendRequests/{receiverUid}/{requestId}`
+
+`/ludoFriendRequestsSent/{senderUid}/{requestId}`
+
+`/ludoFriends/{uid}/{friendUid}`
+
+## Add Friend by Player ID
+
+The user can enter a KSH Player ID.
+
+Workflow:
+
+1. Validate the ID format.
+2. Find its owner in `/playerIdRegistry`.
+3. Confirm the corresponding Royal Ludo profile exists.
+4. Prevent sending a request to oneself.
+5. Prevent duplicate requests.
+6. Prevent sending another request to an existing friend.
+7. Create a pending friend request.
+8. Notify the recipient through Firebase listeners.
+
+## Friend request states
+
+- PENDING
+- ACCEPTED
+- DECLINED
+- CANCELLED
+
+## Friend screen
+
+Display:
+
+- Real player avatar.
+- Display name.
+- KSH Player ID.
+- Online/offline status.
+- Pending requests.
+- Accept button.
+- Decline button.
+- Invite button.
+- Remove Friend option.
+
+## Accept request
+
+When accepted:
+
+- Update the request state safely.
+- Add both users to each other's friend lists.
+- Prevent duplicate friendship entries.
+- Update both clients through real-time listeners.
+
+## Decline request
+
+Declining must remove or mark the request consistently.
+
+Do not create a friendship on one side only.
+
+Use safe updates and validate that the authenticated user is authorized to accept or decline the request.
+
+---
+
+# 13. REAL-TIME FRIEND INVITATIONS
+
+Implement actual game invitations.
+
+Suggested path:
+
+`/ludoRoomInvitations/{receiverUid}/{invitationId}`
+
+Invitation fields:
+
+- invitationId
+- senderUid
+- senderName
+- senderPhotoUrl
+- senderPlayerId
+- roomId
+- gameMode
+- roomType
+- createdAt
+- expiresAt
+- status
+
+Invitation statuses:
+
+- PENDING
+- ACCEPTED
+- DECLINED
+- EXPIRED
+- CANCELLED
+
+Requirements:
+
+1. Friends can invite each other to an active lobby.
+2. The recipient receives a real-time invitation.
+3. Show sender's actual profile photo and name.
+4. Show sender's KSH Player ID.
+5. Show game mode.
+6. Provide Accept and Decline actions.
+7. Accept must validate room availability and capacity.
+8. Decline must update invitation status.
+9. Expired invitations must not be accepted.
+10. Repeated invitation events must not create duplicate room memberships.
+
+Do not use fake notification popups.
+
+Use Android notification permissions only if the existing app architecture requires them and they are appropriate.
+
+The in-app invitation system must work without requiring an external notification SDK.
+
+---
+
+# 14. REAL-TIME LUDO GAME ENGINE
+
+This is one of the most important parts of PART 2.
+
+Implement an actual playable Ludo engine.
+
+Do not implement only a decorative board.
+
+Create a clean separation between:
+
+- Game rules.
+- Game state.
+- Player turn management.
+- Dice result handling.
+- Token movement.
+- Move validation.
+- Match completion.
+- Firebase synchronization.
+- Compose UI rendering.
+
+Use testable Kotlin domain logic.
+
+## Supported modes
+
+### CLASSIC MODE
+
+- Four tokens per player.
+- Two or four players.
+- Standard Ludo progression.
+
+### QUICK MODE
+
+- One token per player.
+- Two or four players.
+- Shorter gameplay.
+
+## Core game rules
+
+Implement:
+
+1. Dice rolling.
+2. Valid move calculation.
+3. Token entry from home.
+4. Token movement along the correct path.
+5. Safe squares.
+6. Opponent token capture.
+7. Return captured tokens to their starting home.
+8. Exact finishing move requirements.
+9. Turn switching.
+10. Extra turn rules where applicable.
+11. Winning condition.
+12. Match completion.
+
+Use one clearly documented and consistent Ludo rule set.
+
+Do not mix incompatible rules from different Ludo variants.
+
+## Important correctness requirements
+
+- A player cannot move an opponent's token.
+- A player cannot move a token that is not eligible.
+- A player cannot act during another player's turn.
+- A player cannot submit a move that does not correspond to the current dice result.
+- A player cannot move a token beyond the permitted finish position.
+- A player cannot move after the match is complete.
+- A client must not be able to overwrite another player's profile or unrelated room data.
+
+When multiple legal moves exist, show the valid tokens clearly.
+
+When no legal move exists, handle the turn according to the selected rule set.
+
+Show the current player's turn visibly.
+
+---
+
+# 15. DICE AND TURN SYNCHRONIZATION
+
+Implement real-time dice and turn synchronization through Firebase Realtime Database.
+
+Every dice action must be associated with:
+
+- roomId
+- playerUid
+- turnNumber
+- actionId
+- diceValue
+- timestamp
+
+Use a unique action ID to prevent duplicate processing.
+
+Use transaction-safe turn progression.
+
+Requirements:
+
+1. Verify the authenticated UID matches the current turn.
+2. Verify the room is in progress.
+3. Verify the turn number is current.
+4. Prevent duplicate dice actions.
+5. Prevent a player from rolling twice during the same turn.
+6. Validate the submitted move against the current dice result.
+7. Update the game state safely.
+8. Synchronize the resulting state to all room members.
+9. Ignore stale or duplicated events.
+10. Recover correctly after temporary disconnection.
+
+Do not use local-only game state as the final match state.
+
+The local UI may optimistically animate a move, but it must reconcile with the confirmed Firebase game state.
+
+## Fairness and security limitation
+
+Use secure random generation for local dice calculations and strong state validation.
+
+However, because this project intentionally uses Firebase Realtime Database and Android clients without a trusted server-side game engine, do not claim that client-side dice results or game outcomes are fully cheat-proof.
+
+Implement practical validation, turn checks, membership checks, transaction protection, and audit-friendly action records.
+
+Document this limitation honestly.
+
+Do not introduce Cloud Functions, a custom server, or a new backend service in PART 2.
+
+---
+
+# 16. BOARD STATE AND TOKEN SYNCHRONIZATION
+
+Suggested game-state path:
+
+`/ludoRooms/{roomId}/gameState`
+
+Use a structured state model.
+
+Store sufficient information to reconstruct the active game after reconnection.
+
+Game state should include:
+
+- matchStatus
+- gameMode
+- playerOrder
+- currentTurnUid
+- turnNumber
+- diceValue
+- diceActionId
+- diceRolled
+- legalMoves
+- playerTokenPositions
+- safeSquareState
+- capturedTokenEvents
+- completedPlayers
+- winnerUid
+- startedAt
+- updatedAt
+- actionHistory
+
+Do not store unnecessary duplicated information.
+
+Use a consistent token-position representation.
+
+Make sure every client renders the same confirmed game state.
+
+Use StateFlow and lifecycle-aware collection.
+
+Do not create a new Firebase listener on every Composable recomposition.
+
+Dispose listeners when the owning repository or ViewModel lifecycle ends.
+
+---
+
+# 17. TWO-PLAYER AND FOUR-PLAYER BOARD LOGIC
+
+Support both player capacities.
+
+## Two-player mode
+
+- Two actual players.
+- Opposing board positions.
+- Correct token color assignment.
+- Correct turn order.
+- Correct win condition.
+
+## Four-player mode
+
+- Four actual players.
+- Blue, Red, Green, and Yellow.
+- Correct seating order.
+- Correct turn order.
+- Independent token movement.
+- Correct elimination and completion tracking.
+
+Never show empty slots as real players.
+
+Never invent remote opponents.
+
+---
+
+# 18. LIVE GAME CHAT — MANDATORY FEATURE
+
+Implement actual real-time text chat during an active multiplayer match.
+
+This feature is required for both two-player and four-player matches.
+
+The chat must work between players in the SAME active room.
+
+It must not be restricted to the Lobby.
+
+## Two separate chat contexts
+
+### A. LOBBY CHAT
+
+Players can exchange messages before the match starts.
+
+Suggested path:
+
+`/ludoRooms/{roomId}/lobbyChat/{messageId}`
+
+### B. LIVE GAME CHAT
+
+Players can exchange messages while the Ludo match is in progress.
+
+Suggested path:
+
+`/ludoRooms/{roomId}/gameChat/{messageId}`
+
+Keep the two contexts logically separate.
+
+## Live chat message model
+
+Include:
+
+- messageId
+- senderUid
+- senderName
+- senderPhotoUrl
+- senderPlayerId
+- messageText
+- messageType
+- createdAt
+
+Message types:
+
+- TEXT
+- EMOJI
+
+## Required chat behavior
+
+1. All authenticated members of the same active room can send messages.
+2. All authorized room members can receive messages in real time.
+3. Messages must appear in chronological order.
+4. Display the actual sender's profile photo.
+5. Display the actual sender's account name.
+6. Display the sender's KSH Player ID where suitable.
+7. Support normal text messages.
+8. Support emoji-only messages.
+9. Provide quick emoji reactions.
+10. Show a subtle unread-message indicator.
+11. Preserve chat history for the active match.
+12. Prevent unauthorized users from reading or writing room chat.
+13. Do not allow a non-member to impersonate another sender.
+14. Validate message size and content.
+15. Prevent empty or excessively large messages.
+16. Handle message delivery and connection errors.
+17. Avoid duplicate messages when listeners reconnect.
+
+## In-game floating chat interface
+
+Connect the existing PART 1 chat button to the real chat repository.
+
+When a player taps the chat button:
+
+- Open a compact slide-up bottom sheet or floating chat panel.
+- Keep the Ludo board visible behind it.
+- Preserve the current turn and board state.
+- Do not pause the match merely because chat is opened.
+- Allow the player to type and send messages.
+- Allow quick emoji selection.
+- Allow the player to minimize the chat.
+- Return to the active board without resetting the game.
+
+Do not hide or replace the Ludo board unnecessarily.
+
+Do not block the current game state when chat is open.
+
+Do not allow chat to trigger a dice roll or token movement accidentally.
+
+Use appropriate keyboard insets and ensure the message input remains visible when the keyboard opens.
+
+## Lobby chat
+
+The Lobby chat must:
+
+- Be available before match start.
+- Be limited to current room members.
+- Show real sender identity.
+- Synchronize through Firebase.
+- Be visually separate from active-match chat.
+
+## Chat privacy and safety
+
+- Only authorized room members can read the room's messages.
+- Only the authenticated sender can create a message under their own UID.
+- Do not expose private messages to unrelated users.
+- Do not request microphone permission.
+- Do not implement voice chat.
+- Do not integrate an external voice SDK.
+- Do not introduce an external chat provider.
+
+Provide appropriate error handling and a simple option to report an inappropriate message or player where compatible with the existing app design.
+
+Do not claim that a reporting workflow is functional unless it actually records the report in the database.
+
+---
+
+# 19. CHAT DATA RETENTION
+
+Implement a sensible, bounded chat-loading strategy.
+
+Requirements:
+
+- Load recent messages first.
+- Listen for new messages in real time.
+- Load older messages when the user scrolls upward, if needed.
+- Avoid loading an unlimited chat history at once.
+- Preserve messages for the active match.
+- Do not delete active-match messages while a match is in progress.
+- Handle completed and expired rooms according to a clearly defined retention policy.
+
+Do not silently delete messages from an active room.
+
+Do not introduce paid external storage.
+
+---
+
+# 20. DISCONNECT, RECONNECT AND MATCH RECOVERY
+
+Online multiplayer must handle real-world network interruptions.
+
+Support:
+
+- Temporary internet loss.
+- Firebase reconnection.
+- App backgrounding.
+- App foregrounding.
+- Screen recreation.
+- Activity recreation.
+- User returning to the app after a short interruption.
+
+When a player disconnects:
+
+1. Preserve the last confirmed room game state.
+2. Update presence appropriately.
+3. Avoid resetting token positions.
+4. Avoid restarting the match.
+5. Keep the other players informed of the connection state.
+6. Apply a clearly defined reconnection grace period.
+7. Allow the player to reconnect to the same active room when eligible.
+
+When the player reconnects:
+
+1. Verify Firebase authentication.
+2. Verify room membership.
+3. Load the latest confirmed game state.
+4. Restore the current turn.
+5. Restore token positions.
+6. Restore recent chat.
+7. Reattach listeners safely.
+8. Resume normal play.
+
+Do not automatically declare a player defeated after a short internet interruption.
+
+Do not create fake recovery data.
+
+Use timestamps and room-state checks.
+
+Do not implement an unsafe automatic win for another player merely because of a temporary connection failure.
+
+---
+
+# 21. LEAVING, CANCELLING AND COMPLETING MATCHES
+
+Implement proper exit behavior.
+
+## Before match start
+
+Players may leave the lobby.
+
+The host may cancel the room.
+
+When the host leaves, apply a clearly defined host-transfer or room-cancellation policy.
+
+Do not leave a permanently orphaned waiting room.
+
+## During a match
+
+Show a clear exit confirmation dialog.
+
+Do not accidentally leave the match because of a chat button tap or ordinary back navigation.
+
+Define a safe departure policy.
+
+Do not falsely report a victory to another player just because someone closes the application.
+
+## After match completion
+
+- Update room status to COMPLETED.
+- Record the confirmed winner.
+- Update game-specific statistics once.
+- Show the existing PART 1 Match Result screen.
+- Provide Return to Lobby.
+- Provide Play Again where a new room or match can actually be created.
+
+Prevent duplicate match completion and duplicate statistic updates.
+
+---
+
+# 22. GAME-SPECIFIC STATISTICS AND LEADERBOARD
+
+Implement separate Royal Ludo statistics.
+
+Suggested path:
+
+`/ludoStatistics/{uid}`
+
+Fields may include:
+
+- totalMatches
+- wins
+- losses
+- draws
+- lastPlayedAt
+- totalPlayTime
+- classicMatches
+- quickMatches
+
+Use transaction-safe or idempotent match-result processing.
+
+A completed match must not increment statistics multiple times because of listener reconnection or repeated screen opening.
+
+## Leaderboard protection
+
+The existing KUSHWANTA leaderboard is protected.
+
+Do not overwrite:
+
+`/leaderboard/{uid}`
+
+Create a separate Royal Ludo leaderboard path if required:
+
+`/ludoLeaderboard/{uid}`
+
+Use actual completed match results.
+
+Do not generate fabricated wins, XP, rankings, or player counts.
+
+Do not implement coin rewards or coin payouts in PART 2.
+
+---
+
+# 23. FIREBASE DATABASE STRUCTURE
+
+Inspect the current database before adding new paths.
+
+Use the following logical structure as a guide, adapting it to existing conventions without overwriting current data.
+
+`/ludoProfiles/{uid}`
+
+`/playerIdRegistry/{playerId}`
+
+`/ludoPresence/{uid}`
+
+`/ludoRooms/{roomId}`
+
+`/ludoRoomMembers/{roomId}/{uid}`
+
+`/ludoMatchmaking/{queueKey}/{uid}`
+
+`/ludoFriendRequests/{receiverUid}/{requestId}`
+
+`/ludoFriendRequestsSent/{senderUid}/{requestId}`
+
+`/ludoFriends/{uid}/{friendUid}`
+
+`/ludoRoomInvitations/{receiverUid}/{invitationId}`
+
+`/ludoStatistics/{uid}`
+
+`/ludoLeaderboard/{uid}`
+
+Do not create duplicate data paths unnecessarily.
+
+Avoid storing large repeated profile objects in every room or message.
+
+Use stable UIDs as account identity.
+
+Use Player IDs only as human-readable public identifiers.
+
+---
+
+# 24. FIREBASE SECURITY RULES
+
+Review the existing Firebase Realtime Database security rules before changing them.
+
+Never replace existing rules wholesale.
+
+Preserve all currently working application access.
+
+Add only the necessary Royal Ludo rules.
+
+Security requirements:
+
+1. Unauthenticated users cannot read private Royal Ludo data.
+2. Unauthenticated users cannot write Royal Ludo data.
+3. A user can modify only their own profile fields.
+4. A user cannot change another user's UID or Player ID.
+5. Player ID registry entries cannot be claimed by unrelated users.
+6. Only room members can access private room details.
+7. Only authorized room members can read lobby and game chat.
+8. A message sender UID must match the authenticated UID.
+9. Only the host can perform host-only lobby actions.
+10. Only room members can update their own ready status and allowed player settings.
+11. Room capacity must not be exceeded.
+12. Invitation recipients can accept or decline their own invitations.
+13. Users cannot modify another user's friend requests.
+14. Users cannot write arbitrary leaderboard records for other users.
+15. Restrict writes to known and validated fields where possible.
+
+Use `.validate` rules for field formats, types, and reasonable limits.
+
+Do not assume that client-side checks alone provide security.
+
+Do not make the entire database publicly readable or writable.
+
+If the existing rules are incomplete, preserve their current valid behavior and add the minimum required rules.
+
+If a security rule cannot safely enforce a required operation without a trusted server, document that limitation honestly rather than claiming complete protection.
+
+Provide the complete proposed rules changes and explain exactly which existing rules were preserved.
+
+Never deploy or publish modified production rules automatically without the user's explicit authorization.
+
+---
+
+# 25. REAL-TIME DATA AND PERFORMANCE
+
+Use Firebase Realtime Database listeners efficiently.
+
+Requirements:
+
+- One appropriate listener per active repository scope.
+- Remove listeners when no longer needed.
+- Avoid duplicate listeners.
+- Avoid excessive full-room rewrites.
+- Prefer narrow child updates.
+- Use transactions for concurrency-sensitive operations.
+- Use server timestamps where appropriate.
+- Handle Firebase exceptions.
+- Handle permission-denied states.
+- Handle offline states.
+- Avoid blocking the main thread.
+- Use Kotlin Coroutines and StateFlow.
+- Collect UI state lifecycle-safely.
+
+Do not place Firebase database operations directly inside Composable functions.
+
+Use repositories and ViewModels.
+
+Do not introduce unnecessary dependencies.
+
+---
+
+# 26. USER EXPERIENCE AND EXISTING UI INTEGRATION
+
+Connect actual Firebase data and game actions to the UI created in PART 1.
+
+Preserve the established:
+
+- Deep Obsidian Dark Mode.
+- White Glassmorphism Light Mode.
+- Electric Cyan accents.
+- Royal Gold accents.
+- Royal Ludo icon and identity.
+- Existing KUSHWANTA navigation.
+- Existing screen structure.
+
+All screens must work in both themes.
+
+Ensure that:
+
+- Loading indicators appear while data is loading.
+- Empty states appear when no friends or rooms exist.
+- Error states explain actual failures.
+- Buttons have real actions.
+- No fake online users are displayed.
+- No placeholder messages are presented as real chat.
+- No decorative Start Match button is left nonfunctional.
+- No dummy dice roll is presented as a confirmed network action.
+
+Keep the board responsive and visually clear.
+
+---
+
+# 27. PART 2 MUST NOT IMPLEMENT COIN ECONOMY
+
+The virtual Royal Gold Coin system belongs to PART 3.
+
+Do not implement coin persistence or coin rewards in this stage.
+
+Do not implement:
+
+- First-time 1,000-coin bonus.
+- 72-hour cooldown.
+- 500-coin replenishment.
+- Coin transaction history.
+- Coin-enabled entry charges.
+- Coin-based rewards.
+- Coin transfers.
+- Betting or pooled stakes.
+- Real-money payments.
+
+Preserve the Part 1 coin UI and interfaces so Part 3 can implement the system without rebuilding the game.
+
+Royal Ludo must remain playable without a coin balance.
+
+Do not block matchmaking or game entry because coin functionality is not yet implemented.
+
+---
+
+# 28. TESTING REQUIREMENTS
+
+Do not declare PART 2 complete without actual verification.
+
+Create or update appropriate unit tests for the game domain logic.
+
+Test at least:
+
+## Player registration
+
+- First registration.
+- Existing profile loading.
+- Unique Player ID collision.
+- Duplicate registration prevention.
+- Interrupted registration recovery.
+
+## Rooms
+
+- Create private room.
+- Join private room.
+- Invalid room code.
+- Full room.
+- Duplicate membership.
+- Host-only actions.
+- Room cancellation.
+- Correct two-player capacity.
+- Correct four-player capacity.
+
+## Friends and invitations
+
+- Send friend request.
+- Accept request.
+- Decline request.
+- Duplicate request.
+- Self-request prevention.
+- Valid invitation.
+- Expired invitation.
+- Full-room invitation acceptance.
+
+## Ludo engine
+
+- Dice validation.
+- Correct turn order.
+- Valid token movement.
+- Invalid token movement.
+- Token entry.
+- Safe-square behavior.
+- Capture behavior.
+- Exact finishing move.
+- No-move turn.
+- Victory detection.
+- Classic mode.
+- Quick mode.
+- Two-player match.
+- Four-player match.
+
+## Real-time chat
+
+- Lobby message sending.
+- Active-game message sending.
+- Real-time receiving.
+- Correct sender identity.
+- Unauthorized room access denial.
+- Empty-message rejection.
+- Message-size validation.
+- Duplicate message handling.
+- Reconnection and message recovery.
+
+## Reconnection
+
+- Temporary disconnection.
+- Firebase reconnection.
+- State restoration.
+- Current-turn restoration.
+- Chat restoration.
+- No duplicate result processing.
+
+Do not claim that two-device multiplayer has been tested unless it has actually been tested on two independent authenticated sessions.
+
+If only unit tests or emulator tests were run, state that accurately.
+
+Do not fabricate test results.
+
+---
+
+# 29. REQUIRED TWO-DEVICE INTEGRATION VERIFICATION
+
+Where the development environment permits, test with at least two independent authenticated players.
+
+Verify:
+
+1. Player A creates a private room.
+2. Player B joins using the room code.
+3. Both players appear in the same lobby.
+4. Both players can select different token colors.
+5. Both players can mark Ready.
+6. The host starts the match.
+7. Both devices receive the same initial game state.
+8. Player A rolls the dice.
+9. Player B sees the updated dice and turn state.
+10. Player A sends a live game chat message.
+11. Player B receives it without refreshing the app.
+12. Player B replies.
+13. Player A receives the reply.
+14. Both players see consistent token movement.
+15. A temporary disconnect does not erase the match.
+16. The reconnecting player restores the current state.
+17. Match completion is recorded once.
+18. Both players receive the correct match result.
+
+If two independent devices or sessions are unavailable, report this as NOT VERIFIED rather than claiming success.
+
+---
+
+# 30. BUILD AND REGRESSION VERIFICATION
+
+Before declaring completion:
+
+1. Inspect all modified files.
+2. Inspect all newly created files.
+3. Run the actual available Gradle build.
+4. Resolve compilation errors introduced by PART 2.
+5. Resolve missing imports.
+6. Resolve unresolved references.
+7. Resolve duplicate declarations.
+8. Verify Firebase initialization.
+9. Verify Google Sign-In.
+10. Verify Email/Password login.
+11. Verify ProfileSyncManager.kt remains intact.
+12. Verify the existing Games Hub.
+13. Verify all three existing free games.
+14. Verify all seven existing locked games.
+15. Verify existing streak functionality.
+16. Verify existing Finance Tools.
+17. Verify existing 3D Card Vault.
+18. Verify existing Elite Hub.
+19. Verify existing leaderboard.
+20. Verify existing AdMob integration.
+21. Verify existing Unity Ads integration.
+22. Verify Royal Ludo remains unlocked.
+23. Verify the existing dark and light themes.
+24. Verify no existing database records were overwritten.
+
+Do not claim a successful build without actually running and checking it.
+
+Do not silently modify unrelated application modules to hide pre-existing errors.
+
+---
+
+# 31. IMPLEMENTATION REPORT
+
+When PART 2 is complete, provide:
+
+1. A summary of the implemented multiplayer functionality.
+2. All newly created Kotlin files.
+3. All modified Kotlin files.
+4. All new data models.
+5. All repository interfaces and implementations.
+6. All ViewModels.
+7. All Firebase database paths added.
+8. All Firebase security rule changes.
+9. All implemented game rules.
+10. All implemented chat features.
+11. Test cases executed.
+12. Actual Gradle build result.
+13. Two-device testing result, if available.
+14. Known limitations.
+15. Any unresolved issues.
+
+Clearly distinguish:
+
+- Implemented and verified.
+- Implemented but not integration-tested.
+- Not implemented.
+- Blocked by a pre-existing issue.
+
+Never claim a feature works if it has not been tested.
+
+---
+
+# 32. STRICT THREE-PART WORKFLOW CONTROL
+
+THIS IS PART 2 OF 3.
+
+Complete ONLY PART 2.
+
+Do not begin PART 3 automatically.
+
+Do not implement the virtual coin economy.
+
+Do not implement the first-time 1,000-coin reward.
+
+Do not implement the 72-hour cooldown or 500-coin replenishment.
+
+Do not implement the Unity Ads match-result transition changes reserved for PART 3.
+
+Do not modify the existing Royal Ludo development-unlocked configuration.
+
+Complete all PART 2 requirements, verify the implementation, run the actual available Gradle build, and provide the implementation report.
+
+Then STOP and wait for the user's explicit approval.
+
+Display this exact final message after successful completion:
+
+"PART 2 COMPLETED — ROYAL LUDO PLAYER REGISTRATION, UNIQUE PLAYER IDs, FIREBASE MULTIPLAYER ROOMS, PUBLIC MATCHMAKING, PRIVATE ROOMS, FRIENDS, INVITATIONS, LOBBY CHAT, LIVE IN-GAME CHAT, LUDO GAME ENGINE, TURN SYNCHRONIZATION AND RECONNECTION FOUNDATION HAVE BEEN IMPLEMENTED AND CHECKED.
+
+Please review the implementation and testing report. After your approval, provide PART 3 of the master prompt to continue with the persistent Royal Gold Coin economy, first-time bonus, 72-hour replenishment system, Arena progression, match history, and carefully integrated match-result advertising.
+
+PART 3 HAS NOT BEEN STARTED."
+
+Do not generate PART 3 automatically.
+
+The final implementation must be a genuinely functional extension of the existing KUSHWANTA Android application.
+
+Preserve the existing application.
+
+Preserve the user's data.
+
+Preserve the existing Firebase architecture.
+
+Build the multiplayer game carefully, test it honestly, and stop after PART 2.

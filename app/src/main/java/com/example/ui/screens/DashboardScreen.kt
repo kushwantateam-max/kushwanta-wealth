@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
@@ -149,7 +150,9 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     budgets: List<BudgetEntity> = emptyList(),
     onOpenAccountInVault: (Long) -> Unit = { onNavigateToAccounts() },
-    onOpenLeaderboard: () -> Unit = {}
+    onOpenLeaderboard: () -> Unit = {},
+    socialBadgeCount: Int = 0,
+    onOpenSocialHub: () -> Unit = {}
 ) {
     val accentColor = LocalAccentColor.current
     val lang by viewModel.appLanguage.collectAsState()
@@ -513,6 +516,41 @@ fun DashboardScreen(
                                 tint = if (isDarkHeader) Color(0xFFFFD700) else Color(0xFFB45309),
                                 modifier = Modifier.size(18.dp)
                             )
+                        }
+
+                        // Compact Friends & Social Hub Icon Button with unread social badge
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (isDarkHeader) Color(0xFF131720) else Color(0xFFF8FAFC))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (socialBadgeCount > 0) accentColor.copy(alpha = 0.7f)
+                                    else if (isDarkHeader) Color.White.copy(alpha = 0.10f)
+                                    else Color(0xFFCBD5E1),
+                                    shape = CircleShape
+                                )
+                                .clickable { onOpenSocialHub() }
+                                .testTag("dashboard_social_hub_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Group,
+                                contentDescription = "Friends, Chat and Spectators",
+                                tint = if (socialBadgeCount > 0) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            if (socialBadgeCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(5.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(StateRed)
+                                )
+                            }
                         }
 
                         // Compact Fire Streak Pill (opens Achievement Locker)

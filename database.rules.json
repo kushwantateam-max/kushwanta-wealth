@@ -1,0 +1,572 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "leaderboard": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "ludoProfiles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'playerId', 'displayName']) && newData.child('uid').val() === $uid && newData.child('playerId').isString() && newData.child('playerId').val().matches(/^KSH-[0-9]{6}$/)"
+      }
+    },
+
+    "playerIdRegistry": {
+      ".read": "auth != null",
+      "$playerId": {
+        ".write": "auth != null && $playerId.matches(/^KSH-[0-9]{6}$/) && (!data.exists() || data.child('uid').val() === auth.uid) && newData.exists()",
+        ".validate": "newData.hasChildren(['uid', 'playerId']) && newData.child('uid').val() === auth.uid && newData.child('playerId').val() === $playerId"
+      }
+    },
+
+    "ludoPresence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.child('isOnline').isBoolean()"
+      }
+    },
+
+    "ludoRooms": {
+      ".read": "auth != null",
+      ".indexOn": ["roomType", "status"],
+      "$roomId": {
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || root.child('ludoRoomMembers').child($roomId).child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['roomId', 'roomCode', 'roomType', 'status', 'gameMode', 'maxPlayers', 'hostUid']) && newData.child('maxPlayers').isNumber() && (newData.child('maxPlayers').val() === 2 || newData.child('maxPlayers').val() === 4)",
+        "lobbyChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        },
+        "gameChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        },
+        "actions": {
+          "$actionId": {
+            ".validate": "newData.hasChildren(['actionId', 'actionType', 'actorUid', 'actionSequence']) && newData.child('actorUid').val() === auth.uid"
+          }
+        }
+      }
+    },
+
+    "ludoRoomMembers": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null",
+        "$uid": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'playerId', 'tokenColor', 'seatIndex']) && newData.child('uid').val() === $uid && (newData.child('tokenColor').val() === 'RED' || newData.child('tokenColor').val() === 'GREEN' || newData.child('tokenColor').val() === 'YELLOW' || newData.child('tokenColor').val() === 'BLUE'))"
+        }
+      }
+    },
+
+    "ludoRoomCodeIndex": {
+      ".read": "auth != null",
+      "$roomCode": {
+        ".write": "auth != null && ((!data.exists() && newData.exists()) || (!newData.exists() && data.exists()))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['roomId', 'roomCode']) && $roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('roomCode').val() === $roomCode)"
+      }
+    },
+
+    "ludoMatchmaking": {
+      ".read": "auth != null",
+      "$queueKey": {
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || !newData.exists())"
+        }
+      }
+    },
+
+    "ludoFriendRequests": {
+      "$receiverUid": {
+        ".read": "auth != null && auth.uid === $receiverUid",
+        "$requestId": {
+          ".write": "auth != null && (auth.uid === $receiverUid || (!data.exists() && newData.child('senderUid').val() === auth.uid) || (data.exists() && data.child('senderUid').val() === auth.uid && newData.child('status').val() === 'CANCELLED'))",
+          ".validate": "newData.hasChildren(['requestId', 'senderUid', 'receiverUid', 'status']) && newData.child('receiverUid').val() === $receiverUid"
+        }
+      }
+    },
+
+    "ludoFriendRequestsSent": {
+      "$senderUid": {
+        ".read": "auth != null && auth.uid === $senderUid",
+        "$requestId": {
+          ".write": "auth != null && (auth.uid === $senderUid || data.child('receiverUid').val() === auth.uid || newData.child('receiverUid').val() === auth.uid)"
+        }
+      }
+    },
+
+    "ludoFriends": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$friendUid": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $friendUid)"
+        }
+      }
+    },
+
+    "ludoRoomInvitations": {
+      "$receiverUid": {
+        ".read": "auth != null && auth.uid === $receiverUid",
+        "$invitationId": {
+          ".write": "auth != null && (auth.uid === $receiverUid || (!data.exists() && newData.child('senderUid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['invitationId', 'roomId', 'senderUid', 'receiverUid', 'status']) && newData.child('receiverUid').val() === $receiverUid"
+        }
+      }
+    },
+
+    "ludoStatistics": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'matchesPlayed', 'matchesWon', 'matchesLost']) && newData.child('uid').val() === $uid && newData.child('matchesPlayed').isNumber() && newData.child('matchesPlayed').val() >= 0 && newData.child('matchesWon').isNumber() && newData.child('matchesWon').val() >= 0"
+      }
+    },
+
+    "ludoLeaderboard": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'displayName', 'matchesPlayed', 'matchesWon']) && newData.child('uid').val() === $uid && newData.child('matchesWon').isNumber() && newData.child('matchesWon').val() >= 0"
+      }
+    },
+
+    "ludoWallets": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !data.child('firstBonusClaimed').val() || newData.child('firstBonusClaimed').val() === true)",
+        ".validate": "newData.hasChildren(['uid', 'balance', 'firstBonusClaimed']) && newData.child('uid').val() === $uid && newData.child('balance').isNumber() && newData.child('balance').val() >= 0 && newData.child('firstBonusClaimed').isBoolean()"
+      }
+    },
+
+    "ludoCoinTransactions": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        ".indexOn": ["createdAt"],
+        "$transactionId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['transactionId', 'uid', 'type', 'amount', 'balanceBefore', 'balanceAfter', 'createdAt', 'idempotencyKey']) && newData.child('uid').val() === $uid && newData.child('balanceAfter').isNumber() && newData.child('balanceAfter').val() >= 0 && (newData.child('type').val() === 'FIRST_TIME_BONUS' || newData.child('type').val() === 'REPLENISHMENT' || newData.child('type').val() === 'MATCH_ENTRY_DEBIT' || newData.child('type').val() === 'COSMETIC_PURCHASE' || newData.child('type').val() === 'MATCH_BASE_REWARD' || newData.child('type').val() === 'SKILL_BONUS')"
+        }
+      }
+    },
+
+    "ludoOwnedCosmetics": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        "$cosmeticId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['cosmeticId', 'uid', 'category', 'purchasedAt']) && newData.child('uid').val() === $uid && newData.child('cosmeticId').val() === $cosmeticId && (!newData.child('pricePaid').exists() || (newData.child('pricePaid').isNumber() && newData.child('pricePaid').val() >= 0))"
+        }
+      }
+    },
+
+    "ludoXpLedger": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        ".indexOn": ["createdAt"],
+        "$txId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['transactionId', 'uid', 'matchId', 'xpDelta', 'updatedXp', 'createdAt']) && newData.child('uid').val() === $uid && newData.child('xpDelta').isNumber() && newData.child('xpDelta').val() >= 0 && newData.child('updatedXp').isNumber() && newData.child('updatedXp').val() >= 0"
+        }
+      }
+    },
+
+    "ludoMatches": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      ".indexOn": ["finalizedAt"],
+      "$matchId": {
+        ".read": "auth != null && (root.child('ludoAdmins').child(auth.uid).val() === true || data.child('participants').child(auth.uid).exists() || root.child('ludoRoomMembers').child($matchId).child(auth.uid).exists())",
+        ".write": "auth != null && (!data.exists() || data.child('participants').child(auth.uid).exists()) && root.child('ludoRoomMembers').child($matchId).child(auth.uid).exists()",
+        ".validate": "newData.hasChildren(['matchId', 'roomId', 'gameMode', 'matchFormat', 'completionStatus', 'finalizedAt']) && newData.child('matchId').val() === $matchId"
+      }
+    },
+
+    "ludoCrown": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.uid === $uid && (!data.exists() || !data.child('crownClaimed').val() || newData.child('crownClaimed').val() === true)",
+        ".validate": "newData.hasChildren(['uid', 'crownEligible', 'crownClaimed']) && newData.child('uid').val() === $uid && newData.child('crownEligible').isBoolean() && newData.child('crownClaimed').isBoolean()"
+      }
+    },
+
+    "ludoProcessedMatches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$roomId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()"
+        }
+      }
+    },
+
+    "ludoMatchHistory": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('ludoAdmins').child(auth.uid).val() === true)",
+        ".indexOn": ["endedAt", "completedAt"],
+        "$matchId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['matchId', 'roomId', 'gameMode', 'completedAt']) && newData.child('matchId').val() === $matchId"
+        }
+      }
+    },
+
+    "ludoChatReports": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      ".indexOn": ["createdAt"],
+      "$reportId": {
+        ".write": "auth != null && !data.exists() && newData.child('reporterUid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['reportId', 'roomId', 'reporterUid', 'reportedUid', 'reason']) && newData.child('reporterUid').val() === auth.uid"
+      }
+    },
+
+    "ludoAdmins": {
+      ".read": false,
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+
+    "ludoAdminMonitoring": {
+      ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+      ".write": false
+    },
+
+    "snakesLaddersRooms": {
+      ".read": "auth != null",
+      ".indexOn": ["roomType", "status"],
+      "$roomId": {
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || root.child('snakesLaddersRoomMembers').child($roomId).child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['roomId', 'roomCode', 'roomType', 'status', 'maxPlayers', 'hostUid']) && newData.child('maxPlayers').isNumber() && (newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 4)",
+        "lobbyChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        },
+        "gameChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        }
+      }
+    },
+
+    "snakesLaddersRoomMembers": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null",
+        "$uid": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'playerId', 'tokenColor', 'seatIndex']) && newData.child('uid').val() === $uid)"
+        }
+      }
+    },
+
+    "snakesLaddersRoomCodeIndex": {
+      ".read": "auth != null",
+      "$roomCode": {
+        ".write": "auth != null && ((!data.exists() && newData.exists()) || (!newData.exists() && data.exists()))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['roomId', 'roomCode']) && $roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('roomCode').val() === $roomCode)"
+      }
+    },
+
+    "snakesLaddersMatchmaking": {
+      ".read": "auth != null",
+      "$queueKey": {
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || !newData.exists())"
+        }
+      }
+    },
+
+    "snakesLaddersProcessedMatches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$roomId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()"
+        }
+      }
+    },
+
+    "snakesLaddersHistory": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": ["completedAt"],
+        "$matchId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['matchId', 'roomId', 'completedAt']) && newData.child('matchId').val() === $matchId"
+        }
+      }
+    },
+
+    "snakesLaddersStatistics": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid', 'matchesPlayed', 'matchesWon']) && newData.child('uid').val() === $uid && newData.child('matchesPlayed').val() >= 0 && newData.child('matchesWon').val() >= 0"
+      }
+    },
+
+    "cardGamesRooms": {
+      ".read": "auth != null",
+      ".indexOn": ["roomType", "status"],
+      "$roomId": {
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['roomId', 'roomCode', 'roomType', 'gameType', 'status', 'maxPlayers', 'hostUid']) && newData.child('maxPlayers').isNumber() && (newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 4)",
+        "lobbyChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        },
+        "gameChat": {
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".validate": "newData.hasChildren(['messageId', 'senderUid', 'text', 'createdAt']) && newData.child('senderUid').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 180"
+          }
+        }
+      }
+    },
+
+    "cardGamesRoomMembers": {
+      ".read": "auth != null",
+      "$roomId": {
+        ".write": "auth != null",
+        "$uid": {
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'playerId', 'seatIndex']) && newData.child('uid').val() === $uid)"
+        }
+      }
+    },
+
+    "cardGamesRoomCodeIndex": {
+      ".read": "auth != null",
+      "$roomCode": {
+        ".write": "auth != null && ((!data.exists() && newData.exists()) || (!newData.exists() && data.exists()))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['roomId', 'roomCode']) && $roomCode.matches(/^[A-HJ-NP-Z2-9]{6}$/) && newData.child('roomCode').val() === $roomCode)"
+      }
+    },
+
+    "cardGamesMatchmaking": {
+      ".read": "auth != null",
+      "$queueKey": {
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || !newData.exists())"
+        }
+      }
+    },
+
+    "cardGamesTables": {
+      "$roomId": {
+        ".read": "auth != null && (root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists() || (data.child('gameType').val() !== 'MEMORY_MATCH' && (root.child('social').child('spectatorSessions').child('GO_FISH').child($roomId).child('viewers').child(auth.uid).exists() || root.child('social').child('spectatorSessions').child('CRAZY_EIGHT').child($roomId).child('viewers').child(auth.uid).exists())))",
+        ".write": "auth != null && root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists()",
+        ".validate": "newData.hasChildren(['roomId', 'gameType', 'status', 'currentTurnUid']) && newData.child('roomId').val() === $roomId"
+      }
+    },
+
+    "cardGamesPrivateHands": {
+      "$roomId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (auth.uid === $uid || (!data.exists() && root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists()))"
+        }
+      }
+    },
+
+    "cardGamesDecks": {
+      "$roomId": {
+        ".read": "auth != null && root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists()"
+      }
+    },
+
+    "cardGamesProcessedMatches": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$roomId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()"
+        }
+      }
+    },
+
+    "cardGamesHistory": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": ["completedAt"],
+        "$matchId": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists()",
+          ".validate": "newData.hasChildren(['matchId', 'roomId', 'gameType', 'completedAt']) && newData.child('matchId').val() === $matchId"
+        }
+      }
+    },
+
+    "cardGamesStatistics": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$gameType": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['gameType', 'matchesPlayed', 'matchesWon']) && newData.child('matchesPlayed').val() >= 0 && newData.child('matchesWon').val() >= 0"
+        }
+      }
+    },
+
+    "social": {
+      "conversations": {
+        "$conversationId": {
+          ".read": "auth != null && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid) || data.child('participants').child(auth.uid).val() === true)",
+          ".write": "auth != null && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid)) && (!newData.exists() || newData.child('participants').child(auth.uid).val() === true)",
+          ".validate": "newData.hasChildren(['conversationId', 'lastMessageSenderUid', 'lastMessageAt']) && newData.child('conversationId').val() === $conversationId"
+        }
+      },
+
+      "userConversations": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".indexOn": ["lastMessageAt"],
+          "$conversationId": {
+            ".write": "auth != null && (auth.uid === $uid || ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid)))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['conversationId', 'otherUid', 'lastMessageAt']) && newData.child('conversationId').val() === $conversationId)"
+          }
+        }
+      },
+
+      "messages": {
+        "$conversationId": {
+          ".read": "auth != null && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid) || root.child('social').child('conversations').child($conversationId).child('participants').child(auth.uid).val() === true)",
+          ".indexOn": ["createdAt"],
+          "$messageId": {
+            ".write": "auth != null && ((!data.exists() && newData.child('senderUid').val() === auth.uid && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid)) && newData.child('receiverUid').val() !== auth.uid && root.child('ludoFriends').child(auth.uid).child(newData.child('receiverUid').val()).exists() && !root.child('social').child('blocks').child(auth.uid).child(newData.child('receiverUid').val()).exists() && !root.child('social').child('blocks').child(newData.child('receiverUid').val()).child(auth.uid).exists()) || (data.exists() && data.child('receiverUid').val() === auth.uid && newData.child('senderUid').val() === data.child('senderUid').val() && newData.child('receiverUid').val() === data.child('receiverUid').val() && newData.child('text').val() === data.child('text').val()))",
+            ".validate": "newData.hasChildren(['messageId', 'conversationId', 'senderUid', 'receiverUid', 'text', 'createdAt']) && newData.child('messageId').val() === $messageId && newData.child('conversationId').val() === $conversationId && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500"
+          }
+        }
+      },
+
+      "typing": {
+        "$conversationId": {
+          ".read": "auth != null && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid))",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && ($conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid))"
+          }
+        }
+      },
+
+      "unread": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$conversationId": {
+            ".read": "auth != null && (auth.uid === $uid || $conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid))",
+            ".write": "auth != null && (auth.uid === $uid || $conversationId.beginsWith(auth.uid + '__') || $conversationId.endsWith('__' + auth.uid))",
+            ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)"
+          }
+        }
+      },
+
+      "notifications": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".indexOn": ["createdAt"],
+          "$notificationId": {
+            ".write": "auth != null && (auth.uid === $uid || newData.child('actorUid').val() === auth.uid)",
+            ".validate": "!newData.exists() || (newData.hasChildren(['notificationId', 'type', 'actorUid', 'title', 'body', 'createdAt']) && newData.child('notificationId').val() === $notificationId)"
+          }
+        }
+      },
+
+      "privacy": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('ludoFriends').child($uid).child(auth.uid).exists())",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('spectatorPrivacy').isString() && (!newData.child('messagingPrivacy').exists() || newData.child('messagingPrivacy').isString()) && (!newData.child('invitePrivacy').exists() || newData.child('invitePrivacy').isString())"
+        }
+      },
+
+      "blocks": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$targetUid": {
+            ".write": "auth != null && auth.uid === $uid && $targetUid !== auth.uid"
+          }
+        }
+      },
+
+      "blockedBy": {
+        "$targetUid": {
+          ".read": "auth != null && auth.uid === $targetUid",
+          "$blockerUid": {
+            ".write": "auth != null && auth.uid === $blockerUid && $targetUid !== auth.uid"
+          }
+        }
+      },
+
+      "mutes": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$otherUid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === $otherUid)",
+            ".write": "auth != null && auth.uid === $uid && $otherUid !== auth.uid"
+          }
+        }
+      },
+
+      "reports": {
+        ".read": "auth != null && root.child('ludoAdmins').child(auth.uid).val() === true",
+        ".indexOn": ["createdAt"],
+        "$reportId": {
+          ".write": "auth != null && !data.exists() && newData.child('reporterUid').val() === auth.uid",
+          ".validate": "newData.hasChildren(['reportId', 'reporterUid', 'reportedUid', 'reason', 'createdAt']) && newData.child('reportId').val() === $reportId && newData.child('reporterUid').val() === auth.uid"
+        }
+      },
+
+      "spectatorSettings": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('privacy').isString() && (!newData.child('showOnlineActivity').exists() || newData.child('showOnlineActivity').isBoolean())"
+        }
+      },
+
+      "spectatorSessions": {
+        "$suite": {
+          "$roomId": {
+            ".read": "auth != null && $suite !== 'MEMORY_MATCH'",
+            "privacy": {
+              ".write": "auth != null && ($suite === 'ROYAL_LUDO' || $suite === 'SNAKES_LADDERS' || $suite === 'GO_FISH' || $suite === 'CRAZY_EIGHT') && (root.child('ludoRoomMembers').child($roomId).child(auth.uid).exists() || root.child('snakesLaddersRoomMembers').child($roomId).child(auth.uid).exists() || root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists() || !data.exists())"
+            },
+            "viewers": {
+              "$viewerUid": {
+                ".write": "auth != null && ($suite === 'ROYAL_LUDO' || $suite === 'SNAKES_LADDERS' || $suite === 'GO_FISH' || $suite === 'CRAZY_EIGHT') && ((auth.uid === $viewerUid && (!newData.exists() || !root.child('social').child('spectatorSessions').child($suite).child($roomId).child('kicked').child($viewerUid).exists())) || (!newData.exists() && (root.child('ludoRoomMembers').child($roomId).child(auth.uid).exists() || root.child('snakesLaddersRoomMembers').child($roomId).child(auth.uid).exists() || root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists())))",
+                ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'displayName', 'joinedAt']) && newData.child('uid').val() === $viewerUid)"
+              }
+            },
+            "kicked": {
+              "$viewerUid": {
+                ".write": "auth != null && ($suite === 'ROYAL_LUDO' || $suite === 'SNAKES_LADDERS' || $suite === 'GO_FISH' || $suite === 'CRAZY_EIGHT') && (root.child('ludoRoomMembers').child($roomId).child(auth.uid).exists() || root.child('snakesLaddersRoomMembers').child($roomId).child(auth.uid).exists() || root.child('cardGamesRoomMembers').child($roomId).child(auth.uid).exists())"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

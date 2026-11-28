@@ -61,6 +61,7 @@ import com.example.domain.leaderboard.ChampionsLeaderboardEngine
 import com.example.domain.leaderboard.ChampionsLeaderboardMath
 import com.example.domain.leaderboard.LeaderboardCelebration
 import com.example.domain.leaderboard.LeaderboardUiState
+import com.example.domain.leaderboard.RealtimeLeaderboardSyncManager
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Collections
@@ -98,6 +99,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     val prefs = AppPreferences(application)
     private val repository = KoshvantaRepository(db.dao(), prefs)
     private val championsEngine = ChampionsLeaderboardEngine(application)
+    private val realtimeLeaderboardSync = RealtimeLeaderboardSyncManager(application)
     private val arenaPrefs: SharedPreferences =
         appContext.getSharedPreferences("kushwanta_mind_arena_prefs", Context.MODE_PRIVATE)
     private val inFlightBillIds: MutableSet<Long> = Collections.synchronizedSet(mutableSetOf())
@@ -363,11 +365,23 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         }
         viewModelScope.launch(Dispatchers.IO) {
             ProfileSyncManager.syncCurrentFirebaseUser(appContext, prefs)
+            refreshLeaderboardState()
+        }
+        viewModelScope.launch {
+            combine(
+                realtimeLeaderboardSync.livePlayers,
+                realtimeLeaderboardSync.currentUid,
+                realtimeLeaderboardSync.isAuthenticated,
+                isDemoDataPermanentlyDisabled
+            ) { _, _, _, _ -> }.collect {
+                refreshLeaderboardState()
+            }
         }
     }
 
     override fun onCleared() {
         runCatching { arenaPrefs.unregisterOnSharedPreferenceChangeListener(arenaPrefsListener) }
+        runCatching { realtimeLeaderboardSync.release() }
         super.onCleared()
     }
 
@@ -379,15 +393,38 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 ChampionsLeaderboardMath.sanitizePlayerDisplayName(prefs.profileEmail.value)
             }
+            val userStreak = prefs.streakCount.value.coerceAtLeast(1)
+            val isLiveOnly = prefs.isDemoDataPermanentlyDisabled() || championsEngine.isLiveRealUsersOnly()
+            val isAuthed = realtimeLeaderboardSync.isAuthenticated.value
+            val currentUid = realtimeLeaderboardSync.currentUid.value
+            val livePlayers = realtimeLeaderboardSync.livePlayers.value
+
             val nextState = championsEngine.syncAndGetState(
                 userName = resolvedName,
                 userPhotoUri = prefs.profilePhotoUri.value,
-                userStreakDays = prefs.streakCount.value.coerceAtLeast(1)
+                userStreakDays = userStreak,
+                forceLiveRealUsersOnly = isLiveOnly,
+                liveFirebasePlayers = livePlayers,
+                currentFirebaseUid = currentUid,
+                isCurrentUserAuthenticated = isAuthed
             )
             _leaderboardState.value = nextState
             _userLeaderboardRank.value = nextState.currentUserEntry.rank
+            if (isAuthed) {
+                val (liveXp, liveLevel) = championsEngine.currentLiveXpAndLevel()
+                realtimeLeaderboardSync.syncCurrentUserStats(
+                    displayName = resolvedName,
+                    email = prefs.profileEmail.value,
+                    photoUrl = prefs.profilePhotoUri.value,
+                    level = liveLevel,
+                    xp = liveXp,
+                    streak = userStreak
+                )
+            }
             val celebration = championsEngine.consumePendingCelebrationForRank(nextState.currentUserEntry.rank)
-            if (celebration != null && _pendingCelebration.value == null) {
+            if (celebration != null && _pendingCelebration.value == null &&
+                (!nextState.isLiveRealUserMode || (nextState.isCurrentUserAuthenticated && nextState.totalParticipants >= 2))
+            ) {
                 _pendingCelebration.value = celebration
             }
         }
@@ -577,7 +614,9 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun signOutGoogleProfile(context: Context) {
         viewModelScope.launch {
+            realtimeLeaderboardSync.clearPresenceOnSignOut()
             ProfileSyncManager.signOutGoogle(context, prefs)
+            refreshLeaderboardState()
             _toastMessage.value = "Signed out from Google Sync"
         }
     }
@@ -1658,11 +1697,13 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
                 firebaseUid = activeUid,
                 email = prefs.profileEmail.value
             )
+            championsEngine.permanentlyClearDemoLeaderboard()
             prefs.setCustomCardsLockedAsync(false)
             prefs.setStarterCardIds(emptyList())
             repository.wipeAllUserData()
+            refreshLeaderboardState()
             SoundEffectManager.playSuccessChime()
-            _toastMessage.value = "✓ Sample data cleared — Your personal vault is ready"
+            _toastMessage.value = "✓ Demo data cleared — Live Global Arena & personal vault ready"
         }
     }
 
@@ -1675,11 +1716,13 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
                 firebaseUid = activeUid,
                 email = prefs.profileEmail.value
             )
+            championsEngine.permanentlyClearDemoLeaderboard()
             prefs.setCustomCardsLockedAsync(false)
             prefs.setStarterCardIds(emptyList())
             repository.wipeAllUserData()
+            refreshLeaderboardState()
             SoundEffectManager.playDeleteSound()
-            _toastMessage.value = "All demo & user data wiped cleanly."
+            _toastMessage.value = "All demo & leaderboard sample data wiped cleanly."
         }
     }
 
@@ -1778,8 +1821,10 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun signOutToWelcome(context: Context) {
         viewModelScope.launch {
+            realtimeLeaderboardSync.clearPresenceOnSignOut()
             ProfileSyncManager.signOutGoogle(context, prefs)
             prefs.softSignOutSession()
+            refreshLeaderboardState()
             _isAppLocked.value = false
             playKeypadTick()
             _toastMessage.value = "Signed out safely. Your local vault data is preserved."
@@ -1793,9 +1838,11 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun deleteAccountAndAllData(context: Context) {
         viewModelScope.launch {
+            realtimeLeaderboardSync.deleteUserNodes()
             ProfileSyncManager.deleteActiveFirebaseUser(context)
             repository.wipeAllUserData()
             prefs.wipeAllPreferencesForAccountDeletion(context)
+            championsEngine.permanentlyClearDemoLeaderboard()
             _pendingCelebration.value = null
             _hasShownSessionLeaderboardPill.value = false
             refreshLeaderboardState()

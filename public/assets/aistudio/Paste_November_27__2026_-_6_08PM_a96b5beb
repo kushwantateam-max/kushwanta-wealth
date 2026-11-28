@@ -1,0 +1,1099 @@
+# FINAL MASTER ADDITIVE IMPLEMENTATION PROMPT
+# ROYAL LUDO — COMPLETE CLASSIC GAMEPLAY, ONLINE SNAKES & LADDERS, MULTIPLAYER CARD GAMES, SOCIAL EXPERIENCE & PRODUCTION STABILIZATION
+
+## PROJECT IDENTITY
+
+Application: KUSHWANTA  
+Gaming Module: ROYAL LUDO ONLINE  
+Tagline: THE ROYAL WAY TO PLAY.
+
+This is the final additive implementation and integration stage for the existing KUSHWANTA Android application.
+
+A separate Final Master Production Audit will have already been executed before this prompt.
+
+Your responsibility is to inspect the actual project, preserve all completed work, identify genuinely missing functionality, and implement the remaining features described below.
+
+The final objective is a professional, stable, genuinely playable online gaming experience with real authenticated players, synchronized multiplayer matches, permanent player identities, a premium user interface, and reliable game results.
+
+IMPORTANT: Do not restart the project. Do not replace existing modules. Do not create duplicate features. Do not assume a feature is complete merely because a screen or button exists.
+
+---
+
+# PART 1 — PROTECTED PROJECT ARCHITECTURE
+
+The existing project uses:
+
+- Native Android development.
+- Kotlin.
+- Jetpack Compose.
+- Material 3.
+- Existing Deep Obsidian Dark Mode.
+- Existing White Glassmorphism Light Mode.
+- Firebase Authentication.
+- Google Sign-In.
+- Email/Password authentication.
+- Existing `ProfileSyncManager.kt`.
+- Firebase Realtime Database.
+
+Existing Firebase Realtime Database:
+
+`https://kushwanta-wealth-default-rtdb.asia-southeast1.firebasedatabase.app`
+
+Existing protected modules include:
+
+- Finance Tools.
+- 3D Card Vault.
+- Global Champions Leaderboard.
+- Milestone Popups.
+- Elite Hub.
+- Mind Arena.
+- Existing Games Hub and navigation.
+- Existing three free games.
+- Existing seven locked games and their streak-unlock system.
+- Existing authentication and profile synchronization.
+- Existing AdMob and Unity integrations outside Royal Ludo.
+- Existing Firebase records, wallets, user profiles, and application settings.
+
+MANDATORY PROTECTION RULES:
+
+1. Preserve all existing working modules.
+2. Preserve existing Firebase Authentication.
+3. Preserve existing player UIDs and profile information.
+4. Preserve existing gaming records and legitimate user data.
+5. Preserve existing game cards and navigation.
+6. Do not modify the existing three free games or seven locked games.
+7. Royal Ludo must remain temporarily unlocked for authenticated users during development and testing.
+8. Do not count Royal Ludo as one of the existing three free games.
+9. Do not apply the existing seven-day game-unlock restriction to Royal Ludo.
+10. Reuse the existing KUSHWANTA streak system for the separate Royal Crown feature.
+11. Do not introduce Firebase Firestore, Cloud Functions, a new server, or another backend.
+12. Use the existing Firebase Realtime Database.
+13. Do not wholesale replace Firebase security rules.
+14. Do not add advertisements to Royal Ludo, Snakes & Ladders, or Card Games.
+
+If an existing component already works, reuse it instead of rebuilding it.
+
+---
+
+# PART 2 — PERMANENT GAMING IDENTITY
+
+Every authenticated player must have a permanent, unique gaming identity.
+
+Required format:
+
+`KSH-XXXXXX`
+
+Requirements:
+
+- Six-digit unique gaming ID.
+- Permanent association with the player's Firebase Authentication UID.
+- One ID per authenticated player.
+- No new ID on every login.
+- No new ID when switching between games.
+- No new ID when joining or leaving rooms.
+- No ID changes after reinstalling the application.
+- Collision-resistant ID allocation.
+- Duplicate registration prevention.
+- Safe handling of simultaneous registration attempts.
+- Recovery of existing player identities.
+- Correct synchronization between the user's profile and gaming identity.
+
+Display the ID in:
+
+- Gaming profile.
+- Player directory.
+- Friend search.
+- Friend list.
+- Lobby.
+- Match player panels.
+- Supported game result screens.
+
+Use the existing Google profile photo and account name wherever available.
+
+Do not generate fake player identities.
+
+Do not expose private account information to other players.
+
+If an ID allocation fails, display a proper error and retry state instead of silently creating an incomplete profile.
+
+---
+
+# PART 3 — ROYAL LUDO: FINAL CLASSIC GAMEPLAY
+
+Complete and verify the existing Royal Ludo implementation.
+
+Do not create another Ludo game engine if the existing engine is already working.
+
+## A. Supported game modes
+
+Preserve and verify:
+
+- Classic Ludo: Four tokens per player.
+- Quick Ludo: One token per player.
+- Two-player Solo.
+- Four-player Solo.
+- 1v1 Team where supported by the existing design.
+- 2v2 Team.
+- Private rooms.
+- Public matchmaking.
+- Room-code joining.
+- Friend invitations.
+
+Use configurable rulesets without changing established game behavior unexpectedly.
+
+## B. Complete Ludo rules
+
+Verify:
+
+- Correct dice rolling.
+- Six required to leave the base according to the selected ruleset.
+- Correct extra turn after a six according to the selected ruleset.
+- Correct extra turn after a capture where configured.
+- Legal token selection.
+- Correct token movement.
+- Safe-square protection.
+- Capturing opponent tokens.
+- Return-to-base behavior after capture.
+- Home path.
+- Exact finishing requirement.
+- Correct turn progression.
+- Correct winner determination.
+- Prevention of invalid moves.
+- Prevention of repeated dice actions.
+- Match completion and result persistence.
+
+## C. Live Ludo gameplay interface
+
+Create or complete a professional live gameplay interface.
+
+Include:
+
+- Responsive Ludo board.
+- Clear player seats.
+- Player profile photos.
+- Player names.
+- Permanent KSH IDs.
+- Player colors.
+- Online and connection indicators.
+- Active-turn highlighting.
+- Animated dice.
+- Smooth token movement.
+- Legal move highlighting.
+- Safe-square indicators.
+- Home-path indicators.
+- Turn timer.
+- Match status.
+- In-game chat access.
+- Sound and vibration controls.
+- Rules and settings access.
+- Exit confirmation.
+
+The board must remain readable and playable across different Android screen sizes.
+
+Do not allow decorative elements to cover gameplay controls.
+
+---
+
+# PART 4 — NEW GAME: ONLINE SNAKES & LADDERS
+
+This is a new game and must be implemented as a separate, fully playable multiplayer board game.
+
+The required game is specifically:
+
+**SNAKES & LADDERS — THE CLASSIC 1–100 BOARD GAME**
+
+Do not implement the arcade Snake game in which a snake eats food and grows longer.
+
+Do not confuse Snakes & Ladders with Royal Ludo token movement.
+
+## A. Board design
+
+Create a professional 1–100 numbered board.
+
+Include:
+
+- Clearly numbered cells from 1 to 100.
+- Correct alternating numbered-row layout.
+- Visually distinct snakes.
+- Visually distinct ladders.
+- Clear snake heads and tails.
+- Clear ladder start and end positions.
+- Distinct player tokens.
+- Clear starting position.
+- Clearly marked finishing cell.
+- Consistent board configuration for every participant.
+
+Snake and ladder positions must not randomly change after a match starts or when a player refreshes the screen.
+
+Use a validated board configuration.
+
+## B. Multiplayer modes
+
+Support:
+
+- Two real online players.
+- Three real online players.
+- Four real online players.
+- Private rooms.
+- Shareable room codes.
+- Friend invitations.
+- Public matchmaking.
+- Quick Play where supported.
+- Reconnection to active matches.
+
+Do not display fake online players.
+
+If bots are added later, label them clearly as bots and keep them separate from real-player matchmaking.
+
+## C. Gameplay mechanics
+
+Implement:
+
+- Animated dice rolling.
+- Correct dice results.
+- Player turn sequence.
+- Token movement across numbered cells.
+- Snake descent.
+- Ladder climbing.
+- Correct handling of overshooting square 100.
+- Configurable exact-finish rules.
+- Correct winner detection.
+- Prevention of invalid actions.
+- Prevention of repeated dice rolls.
+- Correct match completion.
+- Match history.
+
+The board, dice result, player positions, active turn, and winner must remain synchronized for all participants.
+
+## D. Live Snakes & Ladders interface
+
+Create a premium live multiplayer interface.
+
+Display:
+
+- Board occupying the main gameplay area.
+- Player seats and avatars.
+- Player names.
+- KSH gaming IDs.
+- Player colors.
+- Current-turn indicator.
+- Animated dice control.
+- Last dice result.
+- Player token positions.
+- Connection status.
+- Match progress.
+- In-game chat.
+- Sound and vibration settings.
+- Rules button.
+- Exit confirmation.
+
+Use smooth token animations when a player climbs a ladder or slides down a snake.
+
+Ensure that animations never change the underlying authoritative game position incorrectly.
+
+---
+
+# PART 5 — NEW CARD GAMES SECTION
+
+Create a separate section named:
+
+**CARD GAMES**
+
+This must be a genuine playable game section, not just a decorative screen or static card collection.
+
+The visual experience should feel like a professional digital card table, with realistic card surfaces, readable suits and ranks, smooth card movement, and organized player seats.
+
+Implement the following initial games:
+
+## A. GO FISH
+
+Support two-to-four real online players.
+
+Implement:
+
+- Correct card deck.
+- Private player hands.
+- Turn-based requests.
+- Valid card requests.
+- Correct card transfers.
+- Drawing from the deck.
+- Correct completed-set detection.
+- Score calculation.
+- Winner determination.
+- Match result and history.
+
+Private cards must never be exposed to unauthorized players.
+
+## B. CRAZY EIGHTS
+
+Support two-to-four real online players.
+
+Implement:
+
+- Correct deck and dealing.
+- Turn sequence.
+- Valid card selection.
+- Matching suit or rank rules.
+- Eight-card suit selection.
+- Correct draw behavior.
+- Configurable skip behavior according to the implemented ruleset.
+- Correct winner determination.
+- Result persistence.
+
+## C. MEMORY MATCH CARDS
+
+Support two-player online matches.
+
+Implement:
+
+- Matching card pairs.
+- Card flip animations.
+- Turn handling.
+- Correct matching logic.
+- Score tracking.
+- Match completion.
+- Winner determination.
+
+## D. CARD GAME VISUAL EXPERIENCE
+
+Provide:
+
+- Premium digital card table.
+- Clear card faces and backs.
+- Player seats.
+- Player avatars.
+- Player names and KSH IDs.
+- Private hand display.
+- Turn indicator.
+- Card selection animations.
+- Match status.
+- In-game chat.
+- Rules and instructions.
+- Sound and vibration settings.
+- Final result screen.
+
+The cards must be readable on small mobile screens.
+
+Keep private hands private. Only the authorized player should receive their own private card information.
+
+## E. CARD GAME SAFETY AND ECONOMY
+
+These are casual games only.
+
+Strictly prohibit:
+
+- Betting.
+- Wagering.
+- Gambling.
+- Casino mechanics.
+- Poker.
+- Entry fees.
+- Coin staking.
+- Coin loss for losing a match.
+- Cash prizes.
+- Real-money payments.
+- Deposits.
+- Withdrawals.
+- Real-money conversion.
+
+All matches must remain free to enter.
+
+Do not create an economy that encourages players to stake coins against each other.
+
+---
+
+# PART 6 — GAME HUB AND GAME SELECTION
+
+Integrate the new games into the existing Games Hub.
+
+Do not replace the Games Hub.
+
+Add or complete these clearly organized entries:
+
+1. ROYAL LUDO.
+2. SNAKES & LADDERS.
+3. CARD GAMES.
+
+Each game card should include:
+
+- Game icon.
+- Game title.
+- Short description.
+- Supported player count.
+- Play button.
+- Appropriate loading and unavailable states.
+
+The Card Games entry should open its own game selection screen containing Go Fish, Crazy Eights, and Memory Match.
+
+The Snakes & Ladders entry should open its own mode-selection and matchmaking interface.
+
+Keep existing games and navigation intact.
+
+Do not automatically unlock or modify other games.
+
+---
+
+# PART 7 — SHARED MULTIPLAYER EXPERIENCE
+
+Create a consistent online player journey across all three game categories.
+
+Expected player journey:
+
+1. Open Games Hub.
+2. Select a game.
+3. Select a game mode.
+4. Select player count.
+5. Choose Quick Play, Create Room, or Join Room where supported.
+6. Invite friends.
+7. Enter the lobby.
+8. See real authenticated participants.
+9. View player profiles and permanent KSH IDs.
+10. Use lobby chat.
+11. Ready up.
+12. Start the match when valid conditions are met.
+13. Play the synchronized online game.
+14. View the result.
+15. Return to the lobby or Games Hub.
+
+## Lobby requirements
+
+Display:
+
+- Player avatars.
+- Player names.
+- KSH IDs.
+- Player colors or card-game seats.
+- Online status.
+- Connection status.
+- Ready status.
+- Host indicator.
+- Room code.
+- Game mode.
+- Player count.
+- Invite control.
+- Chat access.
+- Start control for the authorized host.
+
+Do not permit starting a match before its required conditions are satisfied.
+
+Prevent duplicate room creation and stale-room conflicts.
+
+---
+
+# PART 8 — FRIENDS, INVITATIONS AND CHAT
+
+Reuse the existing Royal Ludo social architecture.
+
+Do not create duplicate friend systems.
+
+Verify:
+
+- Player search using KSH ID.
+- Friend requests.
+- Accept and decline actions.
+- Friend list.
+- Online status.
+- Private room invitations.
+- Game invitations.
+- Lobby chat.
+- Live in-game chat.
+
+## Chat features
+
+Include:
+
+- Text messages.
+- Emoji support.
+- Quick reactions where supported.
+- Message timestamps.
+- Sender identity.
+- Loading and retry states.
+- Clear connection feedback.
+- Block and report handling where supported.
+
+Do not introduce voice chat unless explicitly requested in a future update.
+
+Do not expose private messages or private chat histories to ordinary players.
+
+Do not implement unrestricted administrative browsing of private conversations.
+
+---
+
+# PART 9 — COINS, XP, REWARDS AND COSMETICS
+
+Preserve the existing Royal Ludo economy exactly.
+
+Do not create a duplicate wallet.
+
+## A. Initial reward
+
+Eligible first-time Royal Ludo entry:
+
+- 1,000 coins.
+- One-time grant per Firebase UID.
+
+Prevent duplicate first-entry rewards.
+
+## B. Zero-balance recovery
+
+Preserve the existing recovery policy:
+
+1. Detect when the wallet reaches exactly zero.
+2. Record the zero-balance timestamp.
+3. Start a 72-hour recovery period.
+4. If the balance remains zero for the full 72 hours, grant 500 recovery coins on the next eligible Royal Ludo entry.
+5. If the balance becomes positive before the recovery grant is claimed, cancel the pending recovery.
+6. If the balance reaches zero again later, begin a new recovery cycle.
+7. Prevent duplicate recovery grants within the same cycle.
+
+Use the strongest time validation supported by the existing architecture.
+
+Clearly report any client-only time-validation limitation.
+
+## C. Non-wagering match rewards
+
+Preserve the previously agreed configurable reward schedule:
+
+| Match type | Position | Base reward |
+|---|---|---:|
+| 2-player Solo | 1st | 100 coins |
+| 2-player Solo | 2nd | 0 coins |
+| 4-player Solo | 1st | 150 coins |
+| 4-player Solo | 2nd | 75 coins |
+| 4-player Solo | 3rd/4th | 0 coins |
+| 1v1 Team | Winning player | 100 coins |
+| 1v1 Team | Losing player | 0 coins |
+| 2v2 Team | Winning team | 200 coins total |
+| 2v2 Team | Each winning teammate | 100 coins |
+
+Skill bonus:
+
+- Up to 20 coins per eligible winning player.
+- Based on validated gameplay statistics.
+- Include completed tokens, captures, safe/effective moves, and team contributions where applicable.
+- Never use arbitrary client-submitted scores.
+
+Team rewards must be split correctly.
+
+## D. XP system
+
+Preserve the existing Royal Ludo XP schedule:
+
+- Valid completed match: +10 XP.
+- Two-player Solo winner: +50 XP.
+- Four-player Solo first: +50 XP.
+- Four-player Solo second: +25 XP.
+- Four-player Solo third/fourth: +10 XP for completion.
+- Team winner: +40 XP.
+- Team loser: +10 XP for completion.
+
+Prevent duplicate XP grants.
+
+Keep Royal Ludo XP and Level separate from global KUSHWANTA XP and Level.
+
+## E. Cosmetics
+
+Support optional cosmetic purchases using virtual coins:
+
+- Board skins.
+- Dice skins.
+- Token skins.
+- Profile frames.
+- Player titles.
+- Room themes.
+- Celebration effects.
+
+Match entry must always remain free.
+
+Do not add coin betting, wagering, player-to-player coin staking, deposits, withdrawals, or real-money purchases.
+
+## F. Royal Crown
+
+Reuse the existing KUSHWANTA seven-day consecutive streak system.
+
+- Royal Crown remains locked until the existing seven-day streak requirement is satisfied.
+- Do not create a duplicate streak counter.
+- Do not alter existing streak records.
+- Prevent duplicate claims.
+
+---
+
+# PART 10 — MATCH HISTORY AND LEADERBOARDS
+
+Keep each game's statistics separate.
+
+Royal Ludo leaderboards:
+
+- XP.
+- Level.
+- Solo Wins.
+- Team Wins.
+- Best Win Streak.
+
+Maintain separate statistics and history for:
+
+- Royal Ludo.
+- Snakes & Ladders.
+- Go Fish.
+- Crazy Eights.
+- Memory Match.
+
+Match history should contain relevant information:
+
+- Match ID.
+- Game type.
+- Mode.
+- Participants.
+- Teams or seats.
+- Start time.
+- End time.
+- Duration.
+- Final positions.
+- Winner.
+- Match status.
+- Validated statistics.
+
+Do not combine different games' wins into a misleading common leaderboard.
+
+---
+
+# PART 11 — FIREBASE DATA AND SECURITY
+
+Inspect the actual Firebase structure before creating any new path.
+
+Reuse existing compatible records.
+
+Suggested isolated logical paths:
+
+- `/royalLudo/players/{uid}/`
+- `/royalLudo/coinLedger/{uid}/{transactionId}/`
+- `/royalLudo/xpLedger/{uid}/{transactionId}/`
+- `/royalLudo/matches/{matchId}/`
+- `/royalLudo/matchHistory/{uid}/{matchId}/`
+- `/royalLudo/cosmetics/catalog/`
+- `/royalLudo/leaderboards/`
+- `/royalLudo/adminMonitoring/`
+- `/royalLudo/snakesLadders/rooms/`
+- `/royalLudo/snakesLadders/matches/`
+- `/royalLudo/snakesLadders/history/`
+- `/royalLudo/cardGames/rooms/`
+- `/royalLudo/cardGames/matches/`
+- `/royalLudo/cardGames/history/`
+
+These are logical suggestions, not permission to create duplicate paths.
+
+Inspect the existing architecture and adapt safely.
+
+## Security requirements
+
+- Validate authenticated Firebase UID.
+- Validate room membership.
+- Validate turn ownership.
+- Validate legal moves.
+- Validate host permissions.
+- Protect private card hands.
+- Prevent cross-user wallet modification.
+- Prevent unauthorized profile modification.
+- Prevent duplicate match completion.
+- Prevent duplicate coin and XP transactions.
+- Use unique action IDs.
+- Use safe transaction handling.
+- Apply narrowly scoped Firebase security-rule changes.
+
+Do not replace the entire existing Firebase ruleset.
+
+IMPORTANT SECURITY LIMITATION:
+
+Firebase Realtime Database rules and client-side validation cannot guarantee complete cheat-proof gameplay in a client-only architecture.
+
+Never claim that this system is fully cheat-proof.
+
+Implement the strongest practical security supported by the existing architecture and document limitations honestly.
+
+---
+
+# PART 12 — ADMIN MONITORING
+
+Inspect the existing authorized management architecture.
+
+If a suitable admin area already exists, reuse it.
+
+If not, add only an isolated and appropriately protected Royal Ludo monitoring section where feasible.
+
+Potential dashboard information:
+
+- Registered gaming players.
+- Online players.
+- Active rooms.
+- Active matches.
+- Completed matches.
+- Cancelled matches.
+- Match statistics.
+- Total coins granted.
+- Total coins spent on cosmetics.
+- Total XP granted.
+- Pending reports.
+
+Possible monitoring sections:
+
+- Player Directory.
+- Wallet Monitoring.
+- Match Monitoring.
+- Game Statistics.
+- Report Monitoring.
+
+Do not create a fake admin dashboard using static demo values.
+
+Do not use a hidden button or client-side password check as the only admin security.
+
+Admin authorization must be enforced by Firebase security rules and the actual authorized identity model supported by the existing architecture.
+
+If secure administrative authorization cannot be guaranteed without a trusted backend, implement only safe read-only functionality where permitted and report the limitation.
+
+Do not expose private conversations or unnecessary personal information.
+
+---
+
+# PART 13 — PREMIUM UI AND USER EXPERIENCE
+
+Preserve the existing KUSHWANTA visual identity.
+
+Color system:
+
+- Deep Obsidian: `#0B0C10`
+- Electric Cyan: `#00FFCC`
+- Royal Gold: `#FFD700`
+- White: `#FFFFFF`
+- Standard Ludo colors: Blue, Red, Green, Yellow.
+
+Design direction:
+
+- Premium global gaming experience.
+- Clean Material 3 surfaces.
+- Modern typography.
+- Carefully balanced spacing.
+- Subtle gradients.
+- Smooth lightweight animations.
+- High-quality game icons.
+- Responsive layouts.
+- Clear player information.
+- Accessible controls.
+- Consistent Dark and Light themes.
+
+Do not make every screen excessively decorated.
+
+Gameplay visibility and usability must take priority over visual effects.
+
+---
+
+# PART 14 — SOUND, ANIMATIONS AND GAME SETTINGS
+
+Where supported, include:
+
+- Dice roll sound.
+- Token movement sound.
+- Capture sound.
+- Ladder movement sound.
+- Snake movement sound.
+- Card flip sound.
+- Match completion sound.
+- Optional background music.
+- Sound on/off.
+- Vibration on/off.
+- Animation settings.
+- Rules and tutorial access.
+
+Respect Android sound and vibration settings.
+
+Do not force sound or vibration.
+
+Ensure animations do not block gameplay or cause incorrect game-state updates.
+
+---
+
+# PART 15 — CONNECTION, RECONNECTION AND MATCH RECOVERY
+
+All online games must handle:
+
+- Temporary network loss.
+- Firebase listener interruptions.
+- App backgrounding.
+- App reopening.
+- Player reconnection.
+- Room expiration.
+- Host disconnection.
+- Match abandonment.
+- Duplicate actions.
+- Stale room state.
+- Incomplete match state.
+
+A player returning to an active match must receive the correct authorized match state.
+
+Do not create a new match automatically when the player should be rejoining an existing one.
+
+Define clear room lifecycle rules:
+
+- Waiting.
+- Ready.
+- Starting.
+- Active.
+- Completed.
+- Cancelled.
+- Expired.
+
+Release Firebase listeners when screens and rooms are exited.
+
+Prevent stale listeners and duplicate subscriptions.
+
+---
+
+# PART 16 — PERFORMANCE AND ERROR HANDLING
+
+Inspect and fix:
+
+- Kotlin compilation errors.
+- Missing imports.
+- Navigation failures.
+- Broken state management.
+- Firebase synchronization errors.
+- Duplicate listeners.
+- Memory leaks.
+- Excessive recompositions.
+- Slow animations.
+- Invalid game actions.
+- Matchmaking failures.
+- Duplicate player registration.
+- Duplicate results.
+- Duplicate rewards.
+- Crash conditions.
+- Screen rotation and lifecycle issues.
+- Offline and retry states.
+
+Every important action must provide understandable feedback.
+
+Provide:
+
+- Loading states.
+- Empty states.
+- Error states.
+- Retry controls.
+- Offline states.
+- Success feedback.
+
+Never silently ignore a failed operation.
+
+Never expose passwords, authentication tokens, or private data in logs.
+
+---
+
+# PART 17 — REAL MULTI-DEVICE TESTING
+
+Do not mark a feature complete just because its screen has been created.
+
+Test actual functionality.
+
+## Royal Ludo tests
+
+- Dice.
+- Token movement.
+- Captures.
+- Safe squares.
+- Turn sequence.
+- Home path.
+- Exact finishing.
+- Winner determination.
+- Match history.
+- Rewards.
+
+## Snakes & Ladders tests
+
+- 1–100 board.
+- Dice.
+- Token movement.
+- Snake descent.
+- Ladder climbing.
+- Turn sequence.
+- Exact-finish rule.
+- Winner determination.
+- Reconnection.
+
+## Card Games tests
+
+- Correct dealing.
+- Private card visibility.
+- Legal actions.
+- Turn sequence.
+- Score calculation.
+- Match completion.
+- Winner determination.
+
+## Multiplayer tests
+
+Use multiple real authenticated accounts and separate Android app instances wherever possible.
+
+Verify:
+
+1. Real players can join the same room.
+2. Each player sees the correct participants.
+3. Player IDs remain permanent.
+4. Gameplay synchronizes across devices.
+5. Invalid actions are rejected.
+6. Private card information remains protected.
+7. Disconnected players can reconnect.
+8. Completed matches cannot be completed twice.
+9. Rewards cannot be claimed twice.
+10. One player cannot modify another player's private data.
+
+Do not count a single-device local simulation as proof of real online multiplayer.
+
+If multi-device testing is unavailable, explicitly report that it remains unverified.
+
+---
+
+# PART 18 — SCREENSHOTS AND DESIGN REFERENCES
+
+If project screenshots, existing UI references, or design assets are supplied, inspect them before modifying the interface.
+
+Use supplied references to understand:
+
+- Existing visual style.
+- Current Games Hub.
+- Existing Royal Ludo board.
+- Existing lobby.
+- Player profile interface.
+- Chat interface.
+- Navigation.
+- Dark and Light themes.
+
+Preserve useful existing design decisions.
+
+Do not require the user to upload screenshots if the actual source code and existing screens already provide sufficient information.
+
+Do not invent visual references or claim to have inspected screenshots that were not supplied.
+
+If an essential design decision cannot be resolved from the current project, report the exact missing information instead of guessing.
+
+---
+
+# PART 19 — FINAL BUILD, CLEANUP AND PRODUCTION VERIFICATION
+
+After implementation:
+
+1. Build the Android project.
+2. Resolve errors introduced by the new implementation.
+3. Check imports and dependencies.
+4. Verify navigation.
+5. Verify existing authentication.
+6. Verify profile synchronization.
+7. Verify permanent KSH IDs.
+8. Verify Royal Ludo.
+9. Verify Snakes & Ladders.
+10. Verify Go Fish.
+11. Verify Crazy Eights.
+12. Verify Memory Match.
+13. Verify multiplayer synchronization.
+14. Verify reconnection.
+15. Verify match history.
+16. Verify coin and XP transaction integrity.
+17. Verify Firebase security rules.
+18. Verify existing Games Hub.
+19. Verify existing protected application modules.
+20. Verify Dark and Light themes.
+21. Verify different screen sizes.
+22. Check for duplicate classes, duplicate screens, unused listeners, and incomplete implementations.
+23. Remove only confirmed temporary test/demo records created by this implementation.
+24. Never delete genuine user data.
+25. Verify that no advertisements were introduced into these gaming sections.
+
+Do not suppress meaningful compiler errors merely to make the build appear successful.
+
+Do not hide unfinished features.
+
+---
+
+# PART 20 — FINAL IMPLEMENTATION REPORT
+
+After implementation, provide a clear technical report.
+
+Include:
+
+- Existing features preserved.
+- New features implemented.
+- Features reused.
+- Files created.
+- Files modified.
+- Firebase paths reused.
+- Firebase paths added.
+- Security-rule changes.
+- Build result.
+- Tests performed.
+- Multi-device test result.
+- Known limitations.
+- Remaining blockers.
+
+Use only these honest completion statuses:
+
+- IMPLEMENTED AND BUILD-VERIFIED.
+- IMPLEMENTED BUT NOT MULTI-DEVICE VERIFIED.
+- PARTIALLY IMPLEMENTED.
+- NOT IMPLEMENTED.
+- BLOCKED BY EXISTING ARCHITECTURE.
+
+Do not fabricate successful tests.
+
+Do not claim 100% functionality unless the relevant behavior has actually been tested.
+
+---
+
+# FINAL EXECUTION DIRECTIVE
+
+This is the final additive implementation stage after the Final Master Production Audit.
+
+First inspect the complete existing KUSHWANTA project and its actual implementation.
+
+Then:
+
+1. Preserve all completed Royal Ludo functionality.
+2. Finish any genuinely missing Classic and Quick Ludo gameplay features.
+3. Finish the premium live Ludo experience.
+4. Implement the new 1–100 Online Snakes & Ladders board game.
+5. Implement the new Card Games section with Go Fish, Crazy Eights, and Memory Match.
+6. Integrate real authenticated multiplayer.
+7. Integrate permanent KSH player IDs.
+8. Reuse the existing friend, invitation, and chat systems.
+9. Preserve the existing Coin, XP, Crown, and Cosmetics rules.
+10. Safely integrate all new game data into the existing Firebase Realtime Database.
+11. Complete actual build and functional verification.
+
+Do not rebuild features that are already working.
+
+Do not introduce unrelated games or unrequested systems.
+
+Do not add betting, gambling, wagering, real-money payments, advertisements, or coin staking.
+
+Do not create fake online players.
+
+Do not use static mock data as a substitute for real multiplayer.
+
+Do not replace existing application modules.
+
+If an essential feature cannot be safely completed using the current architecture, explain the exact blocker and provide the safest possible implementation without introducing an unauthorized backend.
+
+**FINAL PRODUCT GOAL:**
+
+Deliver a polished, stable, genuinely playable KUSHWANTA gaming experience in which users can enjoy:
+
+- Royal Ludo Classic.
+- Royal Ludo Quick.
+- Solo and Team Ludo.
+- Online Snakes & Ladders.
+- Online Casual Card Games.
+- Real multiplayer rooms.
+- Permanent player identities.
+- Friends and invitations.
+- Lobby and live match chat.
+- Accurate match results.
+- Reliable game history.
+- Secure, non-wagering virtual rewards.
+
+The result must be a real integrated Android gaming experience, not merely a collection of attractive UI screens.

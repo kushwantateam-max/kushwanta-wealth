@@ -292,4 +292,89 @@ class ChampionsLeaderboardEngineTest {
             }
         }
     }
+
+    @Test
+    fun liveRealUserMode_removesAllDemoRivalsAndPortraits_andRanksRealUsersByXp() {
+        val rival1 = com.example.domain.leaderboard.LeaderboardEntry(
+            rank = 0,
+            name = "Rohan Real",
+            initials = "RR",
+            regionBadge = "GLOBAL",
+            avatarColorIndex = 1,
+            streakDays = 8,
+            score = 1_450L,
+            leagueTier = LeagueTier.BRONZE,
+            photoUri = "https://lh3.googleusercontent.com/a/rohan=s256-c",
+            portraitIndex = null,
+            level = 5,
+            xp = 1_450L,
+            isOnline = true,
+            lastActiveMillis = 1_700_000_000_000L,
+            uid = "uid_rohan"
+        )
+        val rival2 = com.example.domain.leaderboard.LeaderboardEntry(
+            rank = 0,
+            name = "Ananya Live",
+            initials = "AL",
+            regionBadge = "GLOBAL",
+            avatarColorIndex = 2,
+            streakDays = 4,
+            score = 600L,
+            leagueTier = LeagueTier.BRONZE,
+            photoUri = "https://lh3.googleusercontent.com/a/ananya=s256-c",
+            portraitIndex = null,
+            level = 3,
+            xp = 600L,
+            isOnline = false,
+            lastActiveMillis = 1_699_990_000_000L,
+            uid = "uid_ananya"
+        )
+
+        val liveState = ChampionsLeaderboardMath.buildLiveRealUserLeaderboardState(
+            livePlayers = listOf(rival2, rival1),
+            currentUid = "uid_me",
+            currentUserName = "radheshyam@gmail.com",
+            currentUserPhotoUri = "https://lh3.googleusercontent.com/a/me=s256-c",
+            currentUserXp = 2_300L,
+            currentUserLevel = ChampionsLeaderboardMath.computeArenaLevel(2_300L),
+            currentUserStreakDays = 12,
+            isCurrentUserAuthenticated = true
+        )
+
+        assertTrue(liveState.isLiveRealUserMode)
+        assertEquals(3, liveState.totalParticipants)
+        assertEquals(3, liveState.entries.size)
+        // Zero demo players or demo portrait drawables remain
+        assertTrue(liveState.entries.all { it.portraitIndex == null })
+        assertFalse(liveState.entries.any { it.name == "Aadarsh Sharma" || it.name == "Pandit" || it.name == "Yadav Ji" })
+        assertFalse(liveState.entries.any { "@" in it.name })
+
+        // Current user with 2,300 XP is Rank #1, Rohan 1,450 XP is #2, Ananya 600 XP is #3
+        assertEquals(1, liveState.currentUserEntry.rank)
+        assertEquals("radheshyam", liveState.currentUserEntry.name)
+        assertEquals(6, liveState.currentUserEntry.level)
+        assertEquals(2_300L, liveState.currentUserEntry.xp)
+        assertEquals(12, liveState.currentUserEntry.streakDays)
+        assertTrue(liveState.currentUserEntry.isOnline)
+        assertEquals("uid_rohan", liveState.entries[1].uid)
+        assertEquals(2, liveState.entries[1].rank)
+        assertEquals("uid_ananya", liveState.entries[2].uid)
+        assertEquals(3, liveState.entries[2].rank)
+        assertFalse(liveState.entries[2].isOnline)
+
+        // Unauthenticated guest sees real users only without being injected into public list
+        val guestState = ChampionsLeaderboardMath.buildLiveRealUserLeaderboardState(
+            livePlayers = listOf(rival1, rival2),
+            currentUid = null,
+            currentUserName = "Guest Explorer",
+            currentUserPhotoUri = "",
+            currentUserXp = 9_999L,
+            currentUserLevel = 10,
+            currentUserStreakDays = 1,
+            isCurrentUserAuthenticated = false
+        )
+        assertEquals(2, guestState.totalParticipants)
+        assertEquals(0, guestState.currentUserEntry.rank)
+        assertFalse(guestState.isCurrentUserAuthenticated)
+    }
 }
