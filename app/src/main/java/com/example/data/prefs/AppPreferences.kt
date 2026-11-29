@@ -717,6 +717,18 @@ class AppPreferences(context: Context) {
         _enabledWidgets.value = updated
     }
 
+    fun restoreCloudStreakIfHigher(cloudStreak: Int) {
+        if (cloudStreak <= _streakCount.value) return
+        val newBest = maxOf(_personalBestStreak.value, cloudStreak)
+        prefs.edit()
+            .putBoolean(KEY_STREAK_V2_MIGRATED, true)
+            .putInt(KEY_STREAK_COUNT, cloudStreak)
+            .putInt(KEY_BEST_STREAK, newBest)
+            .apply()
+        _streakCount.value = cloudStreak
+        _personalBestStreak.value = newBest
+    }
+
     fun recordDailyLogin(referenceTimeMillis: Long = System.currentTimeMillis()): Boolean {
         return recordDailyActivityForTime(referenceTimeMillis)
     }

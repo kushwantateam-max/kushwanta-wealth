@@ -35,11 +35,13 @@ jobs:
           fi
           chmod +x gradlew
 
-      - name: Ensure debug.keystore exists
+      - name: Use permanent Kushwanta signing keystore
         run: |
-          if [ ! -f ./debug.keystore ]; then
-            keytool -genkeypair -v -keystore ./debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          if [ ! -f app/kushwanta_signing.keystore ]; then
+            echo "ERROR: app/kushwanta_signing.keystore is missing!"
+            exit 1
           fi
+          cp -f app/kushwanta_signing.keystore ./debug.keystore
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon

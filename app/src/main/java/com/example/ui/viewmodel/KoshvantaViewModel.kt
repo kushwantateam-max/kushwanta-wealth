@@ -595,6 +595,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             when (val outcome = ProfileSyncManager.signInWithGoogle(activityContext, prefs)) {
                 is GoogleSignInOutcome.Success -> {
+                    realtimeLeaderboardSync.startObservingAuthAndLeaderboard()
                     refreshLeaderboardState()
                     SoundEffectManager.playAchievementChime()
                     _toastMessage.value = "Signed in as ${outcome.displayName}"
@@ -1758,6 +1759,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             when (val outcome = ProfileSyncManager.signInWithEmail(context, email, password, prefs)) {
                 is EmailAuthOutcome.Success -> {
+                    realtimeLeaderboardSync.startObservingAuthAndLeaderboard()
                     refreshLeaderboardState()
                     SoundEffectManager.playSuccessChime()
                     val msg = "Welcome back, ${outcome.displayName}!"
@@ -1782,6 +1784,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             when (val outcome = ProfileSyncManager.createAccountWithEmail(context, fullName, email, password, prefs)) {
                 is EmailAuthOutcome.Success -> {
+                    realtimeLeaderboardSync.startObservingAuthAndLeaderboard()
                     refreshLeaderboardState()
                     SoundEffectManager.playSuccessChime()
                     val msg = "Account created! Welcome, ${outcome.displayName}"

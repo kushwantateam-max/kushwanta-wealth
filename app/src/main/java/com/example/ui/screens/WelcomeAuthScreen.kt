@@ -445,6 +445,16 @@ fun WelcomeAuthScreen(
                                 }
                             }
 
+                            Text(
+                                text = if (isSignUpMode) {
+                                    "First time here? Register once with your name, email & password to sync across devices."
+                                } else {
+                                    "Already registered? Sign in below. New user? Tap \"Create Account\" above first."
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
                             AnimatedVisibility(visible = isSignUpMode) {
                                 OutlinedTextField(
                                     value = fullName,
@@ -484,7 +494,7 @@ fun WelcomeAuthScreen(
                                     password = it
                                     feedbackMessage = null
                                 },
-                                label = { Text("Password") },
+                                label = { Text(if (isSignUpMode) "Password (6+ characters)" else "Password") },
                                 leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
                                 trailingIcon = {
                                     IconButton(
@@ -535,18 +545,47 @@ fun WelcomeAuthScreen(
                             }
 
                             if (!feedbackMessage.isNullOrBlank()) {
+                                val msg = feedbackMessage!!
+                                val suggestCreateAccount = !isSignUpMode && isFeedbackError &&
+                                    msg.contains("Create Account", ignoreCase = true)
+                                val suggestSignIn = isSignUpMode && isFeedbackError &&
+                                    msg.contains("Sign In", ignoreCase = true)
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = (if (isFeedbackError) StateRed else StateGreen).copy(alpha = 0.14f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text(
-                                        text = feedbackMessage!!,
-                                        color = if (isFeedbackError) StateRed else StateGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = msg,
+                                            color = if (isFeedbackError) StateRed else StateGreen,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (suggestCreateAccount || suggestSignIn) {
+                                            TextButton(
+                                                onClick = {
+                                                    isSignUpMode = suggestCreateAccount
+                                                    feedbackMessage = null
+                                                },
+                                                modifier = Modifier.testTag("welcome_switch_auth_mode_hint")
+                                            ) {
+                                                Text(
+                                                    text = if (suggestCreateAccount) {
+                                                        "Tap here to Create Account →"
+                                                    } else {
+                                                        "Tap here to Sign In →"
+                                                    },
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = accentColor
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
