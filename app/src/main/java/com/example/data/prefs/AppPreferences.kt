@@ -177,6 +177,70 @@ class AppPreferences(context: Context) {
     )
     val dailyWorkHours: StateFlow<Double> = _dailyWorkHours.asStateFlow()
 
+    private val preferenceChangeListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            when (key) {
+                KEY_PROFILE_DISPLAY_NAME -> {
+                    _profileDisplayName.value =
+                        shared.getString(KEY_PROFILE_DISPLAY_NAME, "Koshvanta Explorer")
+                            ?: "Koshvanta Explorer"
+                }
+                KEY_PROFILE_EMAIL -> {
+                    _profileEmail.value = shared.getString(KEY_PROFILE_EMAIL, "") ?: ""
+                }
+                KEY_PROFILE_PHOTO_URI -> {
+                    _profilePhotoUri.value = shared.getString(KEY_PROFILE_PHOTO_URI, "") ?: ""
+                }
+                KEY_PROFILE_BIO -> {
+                    _profileBio.value = shared.getString(
+                        KEY_PROFILE_BIO,
+                        "Building disciplined wealth & smart cashflow"
+                    ) ?: "Building disciplined wealth & smart cashflow"
+                }
+                KEY_PROFILE_PROFESSION -> {
+                    _profileProfession.value =
+                        shared.getString(KEY_PROFILE_PROFESSION, "Financial Strategist")
+                            ?: "Financial Strategist"
+                }
+                KEY_PROFILE_GOOGLE_CONNECTED -> {
+                    _profileGoogleConnected.value =
+                        runCatching { shared.getBoolean(KEY_PROFILE_GOOGLE_CONNECTED, false) }
+                            .getOrDefault(false)
+                }
+                KEY_HAS_COMPLETED_ONBOARDING_AUTH -> {
+                    _hasCompletedOnboardingAuth.value =
+                        runCatching { shared.getBoolean(KEY_HAS_COMPLETED_ONBOARDING_AUTH, false) }
+                            .getOrDefault(false)
+                }
+                KEY_IS_SIGNED_IN -> {
+                    _isSignedIn.value =
+                        runCatching { shared.getBoolean(KEY_IS_SIGNED_IN, false) }
+                            .getOrDefault(false)
+                }
+                KEY_AUTH_PROVIDER -> {
+                    _authProvider.value = shared.getString(KEY_AUTH_PROVIDER, "") ?: ""
+                }
+                KEY_STREAK_COUNT -> {
+                    _streakCount.value = loadInitialStreakCount()
+                }
+                null -> {
+                    _profileDisplayName.value = "Koshvanta Explorer"
+                    _profileEmail.value = ""
+                    _profilePhotoUri.value = ""
+                    _profileBio.value = "Building disciplined wealth & smart cashflow"
+                    _profileProfession.value = "Financial Strategist"
+                    _profileGoogleConnected.value = false
+                    _hasCompletedOnboardingAuth.value = false
+                    _isSignedIn.value = false
+                    _authProvider.value = ""
+                }
+            }
+        }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
     private fun loadInitialStreakCount(): Int {
         if (!prefs.getBoolean(KEY_STREAK_V2_MIGRATED, false)) {
             return 0

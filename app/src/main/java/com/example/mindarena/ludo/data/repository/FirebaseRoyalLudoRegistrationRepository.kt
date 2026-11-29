@@ -424,13 +424,15 @@ class FirebaseRoyalLudoRegistrationRepository(
             val resolvedUid = authUid ?: firebaseUser?.uid
             val isAuthenticated = !resolvedUid.isNullOrBlank()
 
-            val resolvedName = firebaseUser?.displayName?.takeIf { it.isNotBlank() }
-                ?: local.prefName.takeIf { it.isNotBlank() }
+            val customLocalName = local.prefName.trim()
+                .takeIf { it.isNotBlank() && it != "Koshvanta Explorer" }
+            val resolvedName = customLocalName
                 ?: rtdbRecord?.displayName?.takeIf { it.isNotBlank() }
+                ?: firebaseUser?.displayName?.takeIf { it.isNotBlank() }
                 ?: "Koshvanta Player"
-            val resolvedPhoto = firebaseUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }
-                ?: local.prefPhoto.takeIf { it.isNotBlank() }
+            val resolvedPhoto = local.prefPhoto.trim().takeIf { it.isNotBlank() }
                 ?: rtdbRecord?.photoUrl?.takeIf { it.isNotBlank() }
+                ?: firebaseUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }
 
             val ludoXp = (rtdbRecord?.arenaXp ?: 0L).coerceAtLeast(0L)
             val levelInfo = RoyalLudoProgressionEngine.calculateLevelInfo(ludoXp)
@@ -505,11 +507,13 @@ class FirebaseRoyalLudoRegistrationRepository(
             val profileRef = db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(uid)
             val registryRootRef = db.getReference(RoyalLudoRtdbPaths.PLAYER_ID_REGISTRY)
 
-            val resolvedName = firebaseUser.displayName?.takeIf { it.isNotBlank() }
-                ?: appPrefs.profileDisplayName.value.takeIf { it.isNotBlank() }
+            val customLocalName = appPrefs.profileDisplayName.value.trim()
+                .takeIf { it.isNotBlank() && it != "Koshvanta Explorer" }
+            val resolvedName = customLocalName
+                ?: firebaseUser.displayName?.takeIf { it.isNotBlank() }
                 ?: "Koshvanta Player"
-            val resolvedPhoto = firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
-                ?: appPrefs.profilePhotoUri.value.takeIf { it.isNotBlank() }
+            val resolvedPhoto = appPrefs.profilePhotoUri.value.trim().takeIf { it.isNotBlank() }
+                ?: firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
                 ?: ""
             val provider = appPrefs.authProvider.value.ifBlank { "firebase" }
             val currentStreak = appPrefs.streakCount.value
@@ -517,6 +521,12 @@ class FirebaseRoyalLudoRegistrationRepository(
             try {
                 val existingSnapshot = profileRef.get().awaitResult()
                 val existingId = existingSnapshot.child("playerId").getValue(String::class.java)
+                val rtdbPhoto = resolvedPhoto.takeIf {
+                    it.startsWith("http://") || it.startsWith("https://")
+                } ?: existingSnapshot.child("photoUrl").getValue(String::class.java)
+                    ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    ?: firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+                    ?: ""
                 if (LudoPlayerId.isValidFormat(existingId)) {
                     val permanentId = existingId!!.trim().uppercase()
                     claimOrVerifyRegistry(registryRootRef, permanentId, uid)
@@ -535,7 +545,7 @@ class FirebaseRoyalLudoRegistrationRepository(
                     val identityPatch = buildMap<String, Any> {
                         put("uid", uid)
                         put("displayName", resolvedName)
-                        put("photoUrl", resolvedPhoto)
+                        put("photoUrl", rtdbPhoto)
                         put("authProvider", provider)
                         put("updatedAt", ServerValue.TIMESTAMP)
                         if (!existingSnapshot.hasChild("arenaXp")) put("arenaXp", existingXp)
@@ -597,7 +607,7 @@ class FirebaseRoyalLudoRegistrationRepository(
                     put("uid", uid)
                     put("playerId", finalPlayerId)
                     put("displayName", resolvedName)
-                    put("photoUrl", resolvedPhoto)
+                    put("photoUrl", rtdbPhoto)
                     put("authProvider", provider)
                     put("arenaXp", 0L)
                     put("arenaLevel", 1)

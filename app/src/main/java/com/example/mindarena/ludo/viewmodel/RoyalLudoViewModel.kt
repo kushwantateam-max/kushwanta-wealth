@@ -243,7 +243,10 @@ class RoyalLudoViewModel(
                         isAuthenticated = readyProfile?.isAuthenticated ?: false,
                         arenaLevel = readyProfile?.arenaLevel ?: 1
                     )
-                    val refreshedSlots = if (state.activeRoom == null) {
+                    val updatedActiveRoom = state.activeRoom?.let { room ->
+                        overlayLiveSelfProfile(room, readyProfile)
+                    }
+                    val refreshedSlots = if (updatedActiveRoom == null) {
                         buildTeamAwareTableSlots(
                             hostProfile = readyProfile,
                             hostColor = state.lobbyPreview.selectedHostColor,
@@ -252,11 +255,12 @@ class RoyalLudoViewModel(
                             hostReady = state.lobbyPreview.hostIsReady
                         )
                     } else {
-                        state.lobbyPreview.slots
+                        buildSlotsFromLiveRoom(updatedActiveRoom)
                     }
                     state.copy(
                         profileState = profileResult,
                         accessState = access,
+                        activeRoom = updatedActiveRoom,
                         lobbyPreview = state.lobbyPreview.copy(slots = refreshedSlots)
                     )
                 }
@@ -1914,23 +1918,45 @@ class RoyalLudoViewModel(
     }
 
     private fun syncUiWithRoom(state: RoyalLudoUiState, room: LudoRoom): RoyalLudoUiState {
-        val selfUid = (state.profileState as? LudoDataState.Ready)?.data?.uid
-        val selfMember = room.members.firstOrNull { it.uid == selfUid }
-        val slots = buildSlotsFromLiveRoom(room)
+        val readyProfile = (state.profileState as? LudoDataState.Ready)?.data
+        val syncedRoom = overlayLiveSelfProfile(room, readyProfile)
+        val selfUid = readyProfile?.uid
+        val selfMember = syncedRoom.members.firstOrNull { it.uid == selfUid }
+        val slots = buildSlotsFromLiveRoom(syncedRoom)
         return state.copy(
-            activeRoom = room,
+            activeRoom = syncedRoom,
             lobbyPreview = state.lobbyPreview.copy(
-                roomCode = room.roomCode,
-                mode = room.gameMode,
-                capacity = room.maxPlayers,
-                matchFormat = room.matchFormat,
-                playTier = room.playTier,
+                roomCode = syncedRoom.roomCode,
+                mode = syncedRoom.gameMode,
+                capacity = syncedRoom.maxPlayers,
+                matchFormat = syncedRoom.matchFormat,
+                playTier = syncedRoom.playTier,
                 selectedHostColor = selfMember?.tokenColor ?: state.lobbyPreview.selectedHostColor,
                 hostIsReady = selfMember?.isReady ?: false,
                 slots = slots,
                 isPart2BackendLive = true
             )
         )
+    }
+
+    private fun overlayLiveSelfProfile(room: LudoRoom, profile: LudoProfile?): LudoRoom {
+        val selfUid = profile?.uid?.takeIf { it.isNotBlank() } ?: return room
+        var changed = false
+        val updatedMembers = room.members.map { member ->
+            if (member.uid == selfUid) {
+                val targetName = profile.displayName.takeIf { it.isNotBlank() } ?: member.displayName
+                val targetPhoto = profile.photoUrl?.takeIf { it.isNotBlank() } ?: member.photoUrl
+                if (member.displayName != targetName || member.photoUrl != targetPhoto) {
+                    changed = true
+                    member.copy(displayName = targetName, photoUrl = targetPhoto)
+                } else {
+                    member
+                }
+            } else {
+                member
+            }
+        }
+        return if (changed) room.copy(members = updatedMembers) else room
     }
 
     private fun buildTeamAwareTableSlots(

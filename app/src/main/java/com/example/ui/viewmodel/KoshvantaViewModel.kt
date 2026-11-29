@@ -62,6 +62,10 @@ import com.example.domain.leaderboard.ChampionsLeaderboardMath
 import com.example.domain.leaderboard.LeaderboardCelebration
 import com.example.domain.leaderboard.LeaderboardUiState
 import com.example.domain.leaderboard.RealtimeLeaderboardSyncManager
+import com.example.domain.util.FirebaseBootstrap
+import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbPaths
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.database.ServerValue
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Collections
@@ -583,8 +587,62 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
                 profession = profession,
                 photoUri = savedPhotoUri
             )
+            syncUpdatedProfileToFirebase(
+                displayName = prefs.profileDisplayName.value,
+                photoUri = savedPhotoUri ?: prefs.profilePhotoUri.value
+            )
             SoundEffectManager.playSuccessChime()
             _toastMessage.value = "Profile updated!"
+        }
+    }
+
+    private fun syncUpdatedProfileToFirebase(
+        displayName: String,
+        photoUri: String
+    ) {
+        val authUser = FirebaseBootstrap.getAuth(appContext)?.currentUser?.takeIf { !it.isAnonymous }
+            ?: return
+        val uid = authUser.uid
+        val cleanName = displayName.trim().ifBlank { "Koshvanta Explorer" }
+        val remotePhoto = photoUri.trim()
+            .takeIf { it.startsWith("http://") || it.startsWith("https://") }
+
+        runCatching {
+            val profileUpdate = UserProfileChangeRequest.Builder()
+                .setDisplayName(cleanName)
+                .build()
+            authUser.updateProfile(profileUpdate)
+                .addOnCompleteListener {
+                    refreshLeaderboardState()
+                }
+        }
+
+        val db = FirebaseBootstrap.getDatabase(appContext) ?: return
+        val usersPatch = buildMap<String, Any> {
+            put("name", cleanName)
+            put("lastActive", ServerValue.TIMESTAMP)
+            if (remotePhoto != null) {
+                put("photoUrl", remotePhoto)
+            }
+        }
+        runCatching {
+            db.getReference("users").child(uid).updateChildren(usersPatch)
+        }
+
+        val ludoProfileRef = db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(uid)
+        runCatching {
+            ludoProfileRef.child("playerId").get().addOnSuccessListener { snapshot ->
+                if (snapshot.exists()) {
+                    val ludoPatch = buildMap<String, Any> {
+                        put("displayName", cleanName)
+                        put("updatedAt", ServerValue.TIMESTAMP)
+                        if (remotePhoto != null) {
+                            put("photoUrl", remotePhoto)
+                        }
+                    }
+                    ludoProfileRef.updateChildren(ludoPatch)
+                }
+            }
         }
     }
 
