@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DoneAll
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -336,7 +336,7 @@ fun SocialPrivacySettingsScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         RoyalSecondaryButton(
                             text = "Muted Conversations (${uiState.mutedConversations.size})",
-                            icon = Icons.Default.VolumeOff,
+                            icon = Icons.AutoMirrored.Filled.VolumeOff,
                             onClick = { onNavigate(SocialDestination.MutedConversations) },
                             modifier = Modifier.fillMaxWidth(),
                             testTag = "open_muted_conversations_btn"

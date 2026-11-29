@@ -31,6 +31,7 @@ import com.example.mindarena.ludo.domain.model.LudoProfile
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
 import com.google.firebase.database.ValueEventListener
@@ -94,9 +95,57 @@ class FirebaseCardGamesRepository(
             ref.addValueEventListener(listener)
             awaitClose { ref.removeEventListener(listener) }
         }
-        return combine(roomFlow, membersFlow) { room, members ->
+        val presenceFlow = callbackFlow<Map<String, Pair<Boolean, LudoConnectionState>>> {
+            val ref = db.getReference(RoyalLudoRtdbPaths.LUDO_PRESENCE)
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val map = mutableMapOf<String, Pair<Boolean, LudoConnectionState>>()
+                    snapshot.children.forEach { child ->
+                        val uid = child.key ?: return@forEach
+                        val isOnline = child.child("isOnline").getValue(Boolean::class.java) ?: false
+                        val connName = child.child("connectionState").getValue(String::class.java)
+                        val conn = LudoConnectionState.entries.firstOrNull { it.name == connName }
+                            ?: if (isOnline) LudoConnectionState.ONLINE else LudoConnectionState.OFFLINE
+                        map[uid] = isOnline to conn
+                    }
+                    trySend(map)
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    trySend(emptyMap())
+                }
+            }
+            ref.addValueEventListener(listener)
+            awaitClose { ref.removeEventListener(listener) }
+        }
+        return combine(roomFlow, membersFlow, presenceFlow) { room, members, presenceMap ->
             if (room == null) LudoDataState.Ready(null)
-            else LudoDataState.Ready(room.copy(members = members.sortedBy { it.seatIndex }))
+            else {
+                val enriched = members.map { member ->
+                    val live = presenceMap[member.uid]
+                    if (live != null) {
+                        member.copy(isOnline = live.first, connectionState = live.second)
+                    } else {
+                        member
+                    }
+                }.sortedBy { it.seatIndex }
+                LudoDataState.Ready(room.copy(members = enriched))
+            }
+        }
+    }
+
+    private fun attachMemberDisconnectHook(db: FirebaseDatabase, roomId: String, uid: String) {
+        runCatching {
+            db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+                .onDisconnect()
+                .updateChildren(
+                    mapOf(
+                        "isOnline" to false,
+                        "connectionState" to LudoConnectionState.OFFLINE.name
+                    )
+                )
         }
     }
 
@@ -353,6 +402,7 @@ class FirebaseCardGamesRepository(
             db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(roomId).setValue(payload).awaitResult()
             db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(roomId).child(hostUid)
                 .setValue(memberToMap(hostMember)).awaitResult()
+            attachMemberDisconnectHook(db, roomId, hostUid)
             db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(hostUid).child("activeCardRoomId")
                 .setValue(roomId).awaitResult()
 
@@ -493,6 +543,7 @@ class FirebaseCardGamesRepository(
             if (!tx.committed) {
                 return LudoOperationResult.Error(rejectReason ?: tx.error?.message ?: "Unable to join room.")
             }
+            attachMemberDisconnectHook(db, roomId, uid)
             db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(uid).child("activeCardRoomId")
                 .setValue(roomId).awaitResult()
             val updatedMembers = parseMembers(membersRef.get().awaitResult())
@@ -507,12 +558,19 @@ class FirebaseCardGamesRepository(
         val current = room.members.firstOrNull { it.uid == uid } ?: return LudoOperationResult.Error("Not seated in room.")
         return try {
             val next = !current.isReady
-            db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(room.roomId).child(uid).child("isReady")
-                .setValue(next).awaitResult()
-            val allReady = room.members.map { if (it.uid == uid) it.copy(isReady = next) else it }
-                .let { it.size >= room.gameType.minPlayers && it.all { m -> m.isReady } }
-            db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(room.roomId).child("status")
-                .setValue(if (allReady) CardRoomStatus.READY.name else CardRoomStatus.WAITING.name).awaitResult()
+            val membersRef = db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(room.roomId)
+            membersRef.child(uid).child("isReady").setValue(next).awaitResult()
+
+            val liveStatusName = db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(room.roomId).child("status")
+                .get().awaitResult().getValue(String::class.java)
+            val liveStatus = CardRoomStatus.entries.firstOrNull { it.name == liveStatusName } ?: room.status
+            if (liveStatus.isActivePreMatch) {
+                val liveMembers = parseMembers(membersRef.get().awaitResult())
+                val allReady = liveMembers.size >= room.gameType.minPlayers && liveMembers.all { it.isReady }
+                db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(room.roomId).child("status")
+                    .setValue(if (allReady) CardRoomStatus.READY.name else CardRoomStatus.WAITING.name)
+                    .awaitResult()
+            }
             LudoOperationResult.Success(Unit)
         } catch (e: Exception) {
             LudoOperationResult.Error(e.message ?: "Failed to toggle ready.")
@@ -596,6 +654,15 @@ class FirebaseCardGamesRepository(
         val ref = db.getReference(RoyalLudoRtdbPaths.CARD_TABLES).child(roomId)
 
         return try {
+            val handSnap = db.getReference(RoyalLudoRtdbPaths.CARD_PRIVATE_HANDS)
+                .child(roomId).child(askerUid).child("cards").get().awaitResult()
+            val authoritativeHand = if (handSnap.exists()) {
+                handSnap.children.mapNotNull { c ->
+                    c.getValue(String::class.java)?.let { PlayingCard.fromId(it) }
+                }
+            } else {
+                askerHand
+            }
             var reject: String? = null
             val tx = ref.runTransactionSuspend { m ->
                 if (m.value == null) {
@@ -603,7 +670,7 @@ class FirebaseCardGamesRepository(
                     return@runTransactionSuspend Transaction.abort()
                 }
                 val table = parseTableStateFromMutable(roomId, m)
-                val err = CardGamesEngines.validateGoFishAsk(table, askerUid, askerHand, targetUid, rank)
+                val err = CardGamesEngines.validateGoFishAsk(table, askerUid, authoritativeHand, targetUid, rank)
                 if (err != null) {
                     reject = err
                     return@runTransactionSuspend Transaction.abort()
@@ -850,6 +917,15 @@ class FirebaseCardGamesRepository(
         val db = rtdbProvider.databaseOrNull() ?: return LudoOperationResult.Error("Firebase unavailable.")
         val now = rtdbProvider.serverAdjustedNowMillis()
         return try {
+            val handRef = db.getReference(RoyalLudoRtdbPaths.CARD_PRIVATE_HANDS).child(roomId).child(actorUid).child("cards")
+            val handSnap = handRef.get().awaitResult()
+            val authoritativeHand = if (handSnap.exists()) {
+                handSnap.children.mapNotNull { c ->
+                    c.getValue(String::class.java)?.let { PlayingCard.fromId(it) }
+                }
+            } else {
+                actorHand
+            }
             var errorMsg: String? = null
             var newHand: List<PlayingCard>? = null
             var finished = false
@@ -859,7 +935,7 @@ class FirebaseCardGamesRepository(
                     return@runTransactionSuspend Transaction.abort()
                 }
                 val current = parseTableStateFromMutable(roomId, m)
-                val res = CardGamesEngines.playCrazyEightCard(current, actorUid, actorName, actorHand, card, declaredSuit, now)
+                val res = CardGamesEngines.playCrazyEightCard(current, actorUid, actorName, authoritativeHand, card, declaredSuit, now)
                 res.fold(
                     onSuccess = { out ->
                         newHand = out.updatedHand
@@ -876,8 +952,7 @@ class FirebaseCardGamesRepository(
             if (!tx.committed || newHand == null) {
                 return LudoOperationResult.Error(errorMsg ?: "Move rejected.")
             }
-            db.getReference(RoyalLudoRtdbPaths.CARD_PRIVATE_HANDS).child(roomId).child(actorUid).child("cards")
-                .setValue(newHand!!.map { it.cardId }).awaitResult()
+            handRef.setValue(newHand!!.map { it.cardId }).awaitResult()
             if (finished) {
                 db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(roomId)
                     .updateChildren(mapOf("status" to CardRoomStatus.COMPLETED.name, "completedAt" to now)).awaitResult()
@@ -897,6 +972,15 @@ class FirebaseCardGamesRepository(
         val db = rtdbProvider.databaseOrNull() ?: return LudoOperationResult.Error("Firebase unavailable.")
         val now = rtdbProvider.serverAdjustedNowMillis()
         return try {
+            val handRef = db.getReference(RoyalLudoRtdbPaths.CARD_PRIVATE_HANDS).child(roomId).child(actorUid).child("cards")
+            val handSnap = handRef.get().awaitResult()
+            val authoritativeHand = if (handSnap.exists()) {
+                handSnap.children.mapNotNull { c ->
+                    c.getValue(String::class.java)?.let { PlayingCard.fromId(it) }
+                }
+            } else {
+                actorHand
+            }
             val deckRef = db.getReference(RoyalLudoRtdbPaths.CARD_DECKS).child(roomId).child("cards")
             val deck = deckRef.get().awaitResult().children.mapNotNull { c ->
                 c.getValue(String::class.java)?.let { PlayingCard.fromId(it) }
@@ -910,7 +994,7 @@ class FirebaseCardGamesRepository(
                     return@runTransactionSuspend Transaction.abort()
                 }
                 val table = parseTableStateFromMutable(roomId, m)
-                CardGamesEngines.drawCardInCrazyEights(table, actorUid, actorName, actorHand, deck, now).fold(
+                CardGamesEngines.drawCardInCrazyEights(table, actorUid, actorName, authoritativeHand, deck, now).fold(
                     onSuccess = { out ->
                         updatedHand = out.updatedHand
                         updatedDeck = out.updatedDeck
@@ -925,8 +1009,7 @@ class FirebaseCardGamesRepository(
             }
             if (!tx.committed) return LudoOperationResult.Error(errorMsg ?: "Draw failed.")
             updatedHand?.let { h ->
-                db.getReference(RoyalLudoRtdbPaths.CARD_PRIVATE_HANDS).child(roomId).child(actorUid).child("cards")
-                    .setValue(h.map { it.cardId }).awaitResult()
+                handRef.setValue(h.map { it.cardId }).awaitResult()
             }
             updatedDeck?.let { d ->
                 deckRef.setValue(d.map { it.cardId }).awaitResult()
@@ -1112,6 +1195,8 @@ class FirebaseCardGamesRepository(
     suspend fun leaveOrCancelRoom(room: CardRoom, uid: String, cancelWholeRoom: Boolean = false): LudoOperationResult<Unit> {
         val db = rtdbProvider.databaseOrNull() ?: return LudoOperationResult.Error("Firebase unavailable.")
         return try {
+            val membersRef = db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(room.roomId)
+            runCatching { membersRef.child(uid).onDisconnect().cancel() }
             db.getReference(RoyalLudoRtdbPaths.CARD_MATCHMAKING).child("${room.gameType.id}_${room.maxPlayers}P").child(uid).removeValue()
             db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(uid).child("activeCardRoomId").removeValue()
             if (cancelWholeRoom && room.hostUid == uid && room.status.isActivePreMatch) {
@@ -1119,9 +1204,24 @@ class FirebaseCardGamesRepository(
                     .setValue(CardRoomStatus.CANCELLED.name).awaitResult()
                 db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_CODE_INDEX).child(room.roomCode).removeValue()
             } else if (room.status.isActivePreMatch) {
-                db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(room.roomId).child(uid).removeValue().awaitResult()
+                membersRef.child(uid).removeValue().awaitResult()
+                val liveStatusName = db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(room.roomId).child("status")
+                    .get().awaitResult().getValue(String::class.java)
+                val liveStatus = CardRoomStatus.entries.firstOrNull { it.name == liveStatusName } ?: room.status
+                if (liveStatus.isActivePreMatch) {
+                    val liveMembers = parseMembers(membersRef.get().awaitResult())
+                    val allReady = liveMembers.size >= room.gameType.minPlayers && liveMembers.all { it.isReady }
+                    db.getReference(RoyalLudoRtdbPaths.CARD_ROOMS).child(room.roomId).child("status")
+                        .setValue(if (allReady) CardRoomStatus.READY.name else CardRoomStatus.WAITING.name)
+                        .awaitResult()
+                }
             } else {
-                db.getReference(RoyalLudoRtdbPaths.CARD_ROOM_MEMBERS).child(room.roomId).child(uid).child("isOnline").setValue(false).awaitResult()
+                membersRef.child(uid).updateChildren(
+                    mapOf(
+                        "isOnline" to false,
+                        "connectionState" to LudoConnectionState.OFFLINE.name
+                    )
+                ).awaitResult()
             }
             LudoOperationResult.Success(Unit)
         } catch (e: Exception) {

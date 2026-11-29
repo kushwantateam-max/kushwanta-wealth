@@ -34,7 +34,10 @@ import com.example.mindarena.snakesladders.domain.SnakesLaddersRoomStatus
 import com.example.mindarena.snakesladders.domain.SnakesLaddersRoomType
 import com.example.mindarena.snakesladders.domain.SnakesLaddersState
 import com.example.mindarena.snakesladders.domain.SnakesLaddersStats
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -190,8 +193,14 @@ class SnakesLaddersViewModel(
 
     fun resumeRecoverableRoom() {
         val room = _uiState.value.recoverableRoom ?: return
+        val profile = (_uiState.value.profileState as? LudoDataState.Ready)?.data
         _uiState.update { it.copy(recoverableRoom = null, activeRoom = room) }
         attachRoomObservers(room.roomId)
+        if (profile != null) {
+            viewModelScope.launch {
+                slRepo.joinRoomById(profile, room.roomId)
+            }
+        }
         if (room.status == SnakesLaddersRoomStatus.ACTIVE) {
             navigateTo(SnakesLaddersDestination.Board)
         } else {
@@ -863,14 +872,16 @@ class SnakesLaddersViewModel(
         gameChatJob = null
         observedRoomId = null
         lastReportedLiveRoomId = null
-        viewModelScope.launch {
-            presenceRepo.updateGameActivity(
-                roomId = null,
-                gameSuite = null,
-                gameLabel = null,
-                isLiveMatch = false
-            )
-            presenceRepo.updateCurrentRoomId(null)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                presenceRepo.updateGameActivity(
+                    roomId = null,
+                    gameSuite = null,
+                    gameLabel = null,
+                    isLiveMatch = false
+                )
+                presenceRepo.updateCurrentRoomId(null)
+            }
         }
         lastAnnouncedActionSeq = -1L
         lastReadGameChatCount = 0

@@ -433,7 +433,7 @@ object CardGamesEngines {
                     discardPileIds = discardIds,
                     actionSequence = table.actionSequence + 1L,
                     lastActionSummary = if (playableNow) {
-                        "$actorName drew a playable card — play or pass turn."
+                        "$actorName drew a playable card — play it now!"
                     } else {
                         "$actorName drew 1 card from stock."
                     },

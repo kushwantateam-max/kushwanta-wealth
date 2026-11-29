@@ -139,7 +139,11 @@ fun SocialPresenceBadge(
         SocialPresenceActivity.OFFLINE -> Triple(
             colors.offlineGray,
             colors.secondaryGlass,
-            if (presence.lastSeenAt > 0L) "Offline" else "Offline"
+            if (presence.lastSeenAt > 0L) {
+                "Offline • ${SocialPureRules.formatLocalTime(presence.lastSeenAt)}"
+            } else {
+                "Offline"
+            }
         )
     }
 

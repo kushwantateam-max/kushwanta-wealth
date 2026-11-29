@@ -414,4 +414,44 @@ class SocialSystemUnitTest {
         assertTrue(SocialPureRules.formatLocalTime(1_700_000_000_000L).isNotBlank())
         assertEquals("", SocialPureRules.formatLocalTime(0L))
     }
+
+    @Test
+    fun `play invite rejects non-friends, self invites, and blocked relationships`() {
+        assertNotNull(
+            SocialPureRules.validatePlayInviteSend(
+                senderUid = "u1",
+                receiverUid = "u1",
+                areFriends = true,
+                isBlockedEitherWay = false,
+                receiverInvitePrivacy = SocialInvitePrivacy.FRIENDS_ONLY,
+                receiverIsOnline = true,
+                roomId = "room_1",
+                duplicatePendingForSameRoom = false
+            )
+        )
+        assertNotNull(
+            SocialPureRules.validatePlayInviteSend(
+                senderUid = "u1",
+                receiverUid = "u2",
+                areFriends = false,
+                isBlockedEitherWay = false,
+                receiverInvitePrivacy = SocialInvitePrivacy.FRIENDS_ONLY,
+                receiverIsOnline = true,
+                roomId = "room_1",
+                duplicatePendingForSameRoom = false
+            )
+        )
+        assertNotNull(
+            SocialPureRules.validatePlayInviteSend(
+                senderUid = "u1",
+                receiverUid = "u2",
+                areFriends = true,
+                isBlockedEitherWay = true,
+                receiverInvitePrivacy = SocialInvitePrivacy.FRIENDS_ONLY,
+                receiverIsOnline = true,
+                roomId = "room_1",
+                duplicatePendingForSameRoom = false
+            )
+        )
+    }
 }

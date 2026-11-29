@@ -142,4 +142,46 @@ class SnakesLaddersEngineTest {
         val slInvite = ludoInvite.copy(gameSuite = "SNAKES_LADDERS", gameVariantLabel = "Snakes & Ladders • Exact 100 Finish")
         assertEquals("SNAKES_LADDERS", slInvite.gameSuite)
     }
+
+    @Test
+    fun `4-player turn rotation cycles seats in order and validateHostStartMatch enforces host and readiness`() {
+        val members = (0 until 4).map { idx ->
+            SnakesLaddersMember(
+                uid = "u${idx + 1}",
+                displayName = "P${idx + 1}",
+                photoUrl = null,
+                playerId = "KSH-30000${idx + 1}",
+                seatIndex = idx,
+                tokenColor = SnakesLaddersColor.entries[idx],
+                isHost = idx == 0,
+                isReady = true,
+                isOnline = true
+            )
+        }
+        val fullReadyRoom = SnakesLaddersRoom(
+            roomId = "sl_4p",
+            roomCode = "QR7892",
+            roomType = SnakesLaddersRoomType.PRIVATE,
+            status = SnakesLaddersRoomStatus.READY,
+            maxPlayers = SnakesLaddersCapacity.FOUR_PLAYER,
+            finishRule = SnakesLaddersFinishRule.EXACT_ROLL_REQUIRED,
+            hostUid = "u1",
+            members = members
+        )
+
+        // Non-host cannot start
+        assertTrue(SnakesLaddersEngine.validateHostStartMatch(fullReadyRoom, "u2") != null)
+        // Unready member blocks start
+        val unreadyRoom = fullReadyRoom.copy(members = members.mapIndexed { i, m -> if (i == 2) m.copy(isReady = false) else m })
+        assertTrue(SnakesLaddersEngine.validateHostStartMatch(unreadyRoom, "u1") != null)
+        // Host with all ready passes
+        assertEquals(null, SnakesLaddersEngine.validateHostStartMatch(fullReadyRoom, "u1"))
+
+        var state = SnakesLaddersEngine.createInitialState(fullReadyRoom, nowMillis = 1000L)
+        listOf("u1" to "u2", "u2" to "u3", "u3" to "u4", "u4" to "u1").forEachIndexed { idx, (actor, expectedNext) ->
+            assertEquals(actor, state.currentTurnUid)
+            state = (SnakesLaddersEngine.applyDiceRoll(state, actor, 2, "turn_$idx", "P${idx + 1}", 2000L + idx) as SnakesLaddersTurnResult.Accepted).state
+            assertEquals(expectedNext, state.currentTurnUid)
+        }
+    }
 }

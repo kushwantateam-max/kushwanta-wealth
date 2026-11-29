@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -402,7 +402,7 @@ private fun FriendRowCard(
                     )
                     if (friend.isMuted) {
                         Icon(
-                            imageVector = Icons.Default.VolumeOff,
+                            imageVector = Icons.AutoMirrored.Filled.VolumeOff,
                             contentDescription = "Muted",
                             tint = colors.textSecondary,
                             modifier = Modifier.size(14.dp)
@@ -874,7 +874,7 @@ private fun ChatsTabContent(
                                 ) {
                                     if (conv.isMuted) {
                                         Icon(
-                                            imageVector = Icons.Default.VolumeOff,
+                                            imageVector = Icons.AutoMirrored.Filled.VolumeOff,
                                             contentDescription = "Muted",
                                             tint = colors.textSecondary,
                                             modifier = Modifier.size(14.dp)

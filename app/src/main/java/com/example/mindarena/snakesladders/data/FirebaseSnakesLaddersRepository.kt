@@ -29,6 +29,7 @@ import com.example.mindarena.snakesladders.domain.SnakesLaddersTurnResult
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
 import com.google.firebase.database.ValueEventListener
@@ -95,12 +96,58 @@ class FirebaseSnakesLaddersRepository(
             ref.addValueEventListener(listener)
             awaitClose { ref.removeEventListener(listener) }
         }
-        return combine(roomFlow, membersFlow) { room, members ->
+        val presenceFlow = callbackFlow<Map<String, Pair<Boolean, LudoConnectionState>>> {
+            val ref = db.getReference(RoyalLudoRtdbPaths.LUDO_PRESENCE)
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    val map = mutableMapOf<String, Pair<Boolean, LudoConnectionState>>()
+                    snapshot.children.forEach { child ->
+                        val uid = child.key ?: return@forEach
+                        val isOnline = child.child("isOnline").getValue(Boolean::class.java) ?: false
+                        val connName = child.child("connectionState").getValue(String::class.java)
+                        val conn = LudoConnectionState.entries.firstOrNull { it.name == connName }
+                            ?: if (isOnline) LudoConnectionState.ONLINE else LudoConnectionState.OFFLINE
+                        map[uid] = isOnline to conn
+                    }
+                    trySend(map)
+                }
+
+                override fun onCancelled(error: DatabaseError) {
+                    trySend(emptyMap())
+                }
+            }
+            ref.addValueEventListener(listener)
+            awaitClose { ref.removeEventListener(listener) }
+        }
+        return combine(roomFlow, membersFlow, presenceFlow) { room, members, presenceMap ->
             if (room == null) {
                 LudoDataState.Ready(null)
             } else {
-                LudoDataState.Ready(room.copy(members = members.sortedBy { it.seatIndex }))
+                val enriched = members.map { member ->
+                    val live = presenceMap[member.uid]
+                    if (live != null) {
+                        member.copy(isOnline = live.first, connectionState = live.second)
+                    } else {
+                        member
+                    }
+                }.sortedBy { it.seatIndex }
+                LudoDataState.Ready(room.copy(members = enriched))
             }
+        }
+    }
+
+    private fun attachMemberDisconnectHook(db: FirebaseDatabase, roomId: String, uid: String) {
+        runCatching {
+            db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+                .onDisconnect()
+                .updateChildren(
+                    mapOf(
+                        "isOnline" to false,
+                        "connectionState" to LudoConnectionState.OFFLINE.name
+                    )
+                )
         }
     }
 
@@ -358,6 +405,7 @@ class FirebaseSnakesLaddersRepository(
             db.getReference(RoyalLudoRtdbPaths.SL_ROOMS).child(roomId).setValue(roomPayload).awaitResult()
             db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS).child(roomId).child(hostUid)
                 .setValue(memberToMap(hostMember)).awaitResult()
+            attachMemberDisconnectHook(db, roomId, hostUid)
             db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(hostUid).child("activeSlRoomId")
                 .setValue(roomId).awaitResult()
 
@@ -526,6 +574,7 @@ class FirebaseSnakesLaddersRepository(
                 return LudoOperationResult.Error(rejectReason ?: tx.error?.message ?: "Unable to join room.")
             }
 
+            attachMemberDisconnectHook(db, roomId, uid)
             db.getReference(RoyalLudoRtdbPaths.LUDO_PROFILES).child(uid).child("activeSlRoomId")
                 .setValue(roomId).awaitResult()
 
@@ -541,19 +590,21 @@ class FirebaseSnakesLaddersRepository(
         val current = room.members.firstOrNull { it.uid == uid } ?: return LudoOperationResult.Error("Not seated in room.")
         return try {
             val nextReady = !current.isReady
-            db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS)
-                .child(room.roomId)
-                .child(uid)
-                .child("isReady")
-                .setValue(nextReady)
-                .awaitResult()
-            val allReady = room.members.map { if (it.uid == uid) it.copy(isReady = nextReady) else it }
-                .let { it.size >= 2 && it.all { m -> m.isReady } }
-            db.getReference(RoyalLudoRtdbPaths.SL_ROOMS)
-                .child(room.roomId)
-                .child("status")
-                .setValue(if (allReady) SnakesLaddersRoomStatus.READY.name else SnakesLaddersRoomStatus.WAITING.name)
-                .awaitResult()
+            val membersRef = db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS).child(room.roomId)
+            membersRef.child(uid).child("isReady").setValue(nextReady).awaitResult()
+
+            val liveStatusName = db.getReference(RoyalLudoRtdbPaths.SL_ROOMS).child(room.roomId).child("status")
+                .get().awaitResult().getValue(String::class.java)
+            val liveStatus = SnakesLaddersRoomStatus.entries.firstOrNull { it.name == liveStatusName } ?: room.status
+            if (liveStatus.isActivePreMatch) {
+                val liveMembers = parseMembers(membersRef.get().awaitResult())
+                val allReady = liveMembers.size >= 2 && liveMembers.all { it.isReady }
+                db.getReference(RoyalLudoRtdbPaths.SL_ROOMS)
+                    .child(room.roomId)
+                    .child("status")
+                    .setValue(if (allReady) SnakesLaddersRoomStatus.READY.name else SnakesLaddersRoomStatus.WAITING.name)
+                    .awaitResult()
+            }
             LudoOperationResult.Success(Unit)
         } catch (e: Exception) {
             LudoOperationResult.Error(e.message ?: "Failed to toggle ready status.")
@@ -793,6 +844,8 @@ class FirebaseSnakesLaddersRepository(
     suspend fun leaveOrCancelRoom(room: SnakesLaddersRoom, uid: String, cancelWholeRoom: Boolean = false): LudoOperationResult<Unit> {
         val db = rtdbProvider.databaseOrNull() ?: return LudoOperationResult.Error("Firebase unavailable.")
         return try {
+            val membersRef = db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS).child(room.roomId)
+            runCatching { membersRef.child(uid).onDisconnect().cancel() }
             db.getReference(RoyalLudoRtdbPaths.SL_MATCHMAKING)
                 .child("${room.maxPlayers.playerCount}P_${room.finishRule.id}")
                 .child(uid)
@@ -803,10 +856,25 @@ class FirebaseSnakesLaddersRepository(
                     .child("status").setValue(SnakesLaddersRoomStatus.CANCELLED.name).awaitResult()
                 db.getReference(RoyalLudoRtdbPaths.SL_ROOM_CODE_INDEX).child(room.roomCode).removeValue()
             } else if (room.status.isActivePreMatch) {
-                db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS).child(room.roomId).child(uid).removeValue().awaitResult()
+                membersRef.child(uid).removeValue().awaitResult()
+                val liveStatusName = db.getReference(RoyalLudoRtdbPaths.SL_ROOMS).child(room.roomId).child("status")
+                    .get().awaitResult().getValue(String::class.java)
+                val liveStatus = SnakesLaddersRoomStatus.entries.firstOrNull { it.name == liveStatusName } ?: room.status
+                if (liveStatus.isActivePreMatch) {
+                    val liveMembers = parseMembers(membersRef.get().awaitResult())
+                    val allReady = liveMembers.size >= 2 && liveMembers.all { it.isReady }
+                    db.getReference(RoyalLudoRtdbPaths.SL_ROOMS).child(room.roomId).child("status")
+                        .setValue(if (allReady) SnakesLaddersRoomStatus.READY.name else SnakesLaddersRoomStatus.WAITING.name)
+                        .awaitResult()
+                }
             } else {
-                db.getReference(RoyalLudoRtdbPaths.SL_ROOM_MEMBERS).child(room.roomId).child(uid)
-                    .child("isOnline").setValue(false).awaitResult()
+                membersRef.child(uid)
+                    .updateChildren(
+                        mapOf(
+                            "isOnline" to false,
+                            "connectionState" to LudoConnectionState.OFFLINE.name
+                        )
+                    ).awaitResult()
             }
             LudoOperationResult.Success(Unit)
         } catch (e: Exception) {

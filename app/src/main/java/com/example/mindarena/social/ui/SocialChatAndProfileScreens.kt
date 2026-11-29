@@ -28,14 +28,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -229,7 +229,7 @@ fun SocialFriendProfileScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         RoyalSecondaryButton(
                             text = if (friend.isMuted) "Unmute Notifications" else "Mute Conversation",
-                            icon = if (friend.isMuted) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                            icon = if (friend.isMuted) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                             onClick = { onToggleMute(friend) },
                             modifier = Modifier.fillMaxWidth(),
                             testTag = "profile_mute_friend_btn"

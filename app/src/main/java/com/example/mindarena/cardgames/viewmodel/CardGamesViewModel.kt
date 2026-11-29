@@ -34,7 +34,10 @@ import com.example.mindarena.ludo.domain.model.LudoOperationResult
 import com.example.mindarena.ludo.domain.model.LudoProfile
 import com.example.mindarena.ludo.domain.model.LudoSettingsState
 import com.example.mindarena.shared.audio.RoyalArenaFeedbackManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -197,6 +200,7 @@ class CardGamesViewModel(
 
     fun resumeRecoverableRoom() {
         val rec = _uiState.value.recoverableRoom ?: return
+        val profile = (_uiState.value.profileState as? LudoDataState.Ready)?.data
         _uiState.update {
             it.copy(
                 recoverableRoom = null,
@@ -205,6 +209,11 @@ class CardGamesViewModel(
             )
         }
         attachRoomObservers(rec.roomId)
+        if (profile != null) {
+            viewModelScope.launch {
+                cardRepo.joinRoomById(profile, rec.roomId)
+            }
+        }
         if (rec.status == CardRoomStatus.ACTIVE) {
             navigateTo(CardGamesDestination.Table)
         } else {
@@ -866,12 +875,15 @@ class CardGamesViewModel(
         if (pendingAsk != null && !selfUid.isNullOrBlank() && pendingAsk.targetUid == selfUid && handledAskId != pendingAsk.requestId) {
             handledAskId = pendingAsk.requestId
             viewModelScope.launch {
-                cardRepo.fulfillGoFishAskAsTarget(
+                val res = cardRepo.fulfillGoFishAskAsTarget(
                     roomId = table.roomId,
                     targetUid = selfUid,
                     targetName = profile.displayName,
                     ask = pendingAsk
                 )
+                if (res is LudoOperationResult.Error && handledAskId == pendingAsk.requestId) {
+                    handledAskId = null
+                }
             }
         }
 
@@ -880,13 +892,16 @@ class CardGamesViewModel(
         if (pendingTransfer != null && !selfUid.isNullOrBlank() && pendingTransfer.recipientUid == selfUid && handledTransferId != pendingTransfer.transferId) {
             handledTransferId = pendingTransfer.transferId
             viewModelScope.launch {
-                cardRepo.completeGoFishTransferAsAsker(
+                val res = cardRepo.completeGoFishTransferAsAsker(
                     roomId = table.roomId,
                     askerUid = selfUid,
                     askerName = profile.displayName,
                     requestedRank = lastRequestedGoFishRank,
                     transfer = pendingTransfer
                 )
+                if (res is LudoOperationResult.Error && handledTransferId == pendingTransfer.transferId) {
+                    handledTransferId = null
+                }
             }
         }
 
@@ -901,18 +916,26 @@ class CardGamesViewModel(
             table.stockCount > 0 &&
             lastEmptyHandRefillSeq != table.actionSequence
         ) {
-            lastEmptyHandRefillSeq = table.actionSequence
+            val refillSeq = table.actionSequence
+            lastEmptyHandRefillSeq = refillSeq
             viewModelScope.launch {
-                cardRepo.drawEmergencyGoFishHandIfEmpty(table.roomId, selfUid)
+                val res = cardRepo.drawEmergencyGoFishHandIfEmpty(table.roomId, selfUid)
+                if (res is LudoOperationResult.Error && lastEmptyHandRefillSeq == refillSeq) {
+                    lastEmptyHandRefillSeq = -1L
+                }
             }
         }
 
         // Memory Match auto-reset mismatched cards after short reveal pause
         if (table.awaitingMismatchReset && !selfUid.isNullOrBlank() && table.currentTurnUid == selfUid && handledMismatchSeq != table.actionSequence) {
-            handledMismatchSeq = table.actionSequence
+            val mismatchSeq = table.actionSequence
+            handledMismatchSeq = mismatchSeq
             viewModelScope.launch {
                 delay(950L)
-                cardRepo.resolveMemoryMismatch(table.roomId)
+                val res = cardRepo.resolveMemoryMismatch(table.roomId)
+                if (res is LudoOperationResult.Error && handledMismatchSeq == mismatchSeq) {
+                    handledMismatchSeq = -1L
+                }
             }
         }
 
@@ -944,14 +967,16 @@ class CardGamesViewModel(
         gameChatJob = null
         observedRoomId = null
         lastReportedLiveRoomId = null
-        viewModelScope.launch {
-            presenceRepo.updateGameActivity(
-                roomId = null,
-                gameSuite = null,
-                gameLabel = null,
-                isLiveMatch = false
-            )
-            presenceRepo.updateCurrentRoomId(null)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                presenceRepo.updateGameActivity(
+                    roomId = null,
+                    gameSuite = null,
+                    gameLabel = null,
+                    isLiveMatch = false
+                )
+                presenceRepo.updateCurrentRoomId(null)
+            }
         }
         handledAskId = null
         handledTransferId = null

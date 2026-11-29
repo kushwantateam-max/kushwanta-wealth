@@ -507,6 +507,7 @@ fun CardGamesLobbyScreen(
                     }
                     RoyalSecondaryButton(
                         text = if (isHost) "Cancel Table" else "Leave Table",
+                        enabled = !isBusy,
                         onClick = onLeaveOrCancelRoom,
                         borderColor = colors.danger.copy(alpha = 0.55f),
                         modifier = Modifier.fillMaxWidth()

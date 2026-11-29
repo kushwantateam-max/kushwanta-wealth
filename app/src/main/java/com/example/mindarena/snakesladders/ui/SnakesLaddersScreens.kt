@@ -520,6 +520,7 @@ fun SnakesLaddersLobbyScreen(
                     }
                     RoyalSecondaryButton(
                         text = if (isHost) "Cancel Room" else "Leave Room",
+                        enabled = !isBusy,
                         onClick = onLeaveOrCancelRoom,
                         borderColor = colors.danger.copy(alpha = 0.55f),
                         modifier = Modifier.fillMaxWidth()

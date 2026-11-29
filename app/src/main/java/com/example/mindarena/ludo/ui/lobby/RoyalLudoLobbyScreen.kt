@@ -722,6 +722,7 @@ fun RoyalLudoLobbyScreen(
                         RoyalSecondaryButton(
                             text = if (ready) "Ready ✓" else "Tap Ready",
                             icon = Icons.Default.Check,
+                            enabled = !isBusy,
                             onClick = onToggleReady,
                             borderColor = if (ready) colors.onlineGreen else colors.accentBorder,
                             modifier = Modifier.weight(1f)

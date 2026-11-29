@@ -185,4 +185,33 @@ class CardGamesEngineTest {
         assertFalse(reset.awaitingMismatchReset)
         assertEquals("u2", reset.currentTurnUid)
     }
+
+    @Test
+    fun `crazy eights recycles discard pile when stock is empty and keeps turn on playable draw`() {
+        val deal = CardGamesEngines.dealCrazyEights(testRoom(CardGameType.CRAZY_EIGHT, 2), seed = 77L)
+        val topCard = PlayingCard(CardSuit.CLUBS, CardRank.SEVEN)
+        val recycledPlayable = PlayingCard(CardSuit.CLUBS, CardRank.NINE)
+        val tableWithDiscard = deal.tableState.copy(
+            currentTurnUid = "u1",
+            stockCount = 0,
+            discardPileIds = listOf(recycledPlayable.cardId, topCard.cardId),
+            activeSuit = CardSuit.CLUBS
+        )
+        val u1Hand = listOf(PlayingCard(CardSuit.HEARTS, CardRank.TWO))
+
+        val drawOut = CardGamesEngines.drawCardInCrazyEights(
+            table = tableWithDiscard,
+            actorUid = "u1",
+            actorName = "Player 1",
+            actorHand = u1Hand,
+            deck = emptyList(),
+            nowMillis = 5000L
+        ).getOrThrow()
+
+        assertEquals(2, drawOut.updatedHand.size)
+        assertTrue(drawOut.updatedHand.contains(recycledPlayable))
+        assertEquals(listOf(topCard.cardId), drawOut.updatedTable.discardPileIds)
+        assertEquals("u1", drawOut.updatedTable.currentTurnUid)
+        assertTrue(drawOut.updatedTable.lastActionSummary.contains("play it now!", ignoreCase = true))
+    }
 }

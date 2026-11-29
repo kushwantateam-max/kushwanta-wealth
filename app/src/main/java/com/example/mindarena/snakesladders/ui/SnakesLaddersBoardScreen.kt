@@ -351,7 +351,7 @@ fun SnakesLaddersBoardScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = gameState.lastDiceRoll?.toString() ?: "🎲",
+                                    text = gameState.lastDiceRoll?.toString() ?: "—",
                                     color = if (isMyTurn) colors.onGold else colors.textPrimary,
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.Black
