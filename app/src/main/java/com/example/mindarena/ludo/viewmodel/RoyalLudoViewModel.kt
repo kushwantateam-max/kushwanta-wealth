@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mindarena.ludo.config.RoyalLudoAccessConfig
 import com.example.mindarena.ludo.config.RoyalLudoAccessState
+import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbPaths
 import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbProvider
 import com.example.mindarena.ludo.data.repository.FirebaseRoyalLudoChatRepository
 import com.example.mindarena.ludo.data.repository.FirebaseRoyalLudoCoinRepository
@@ -24,6 +25,7 @@ import com.example.mindarena.ludo.domain.model.LudoChatContext
 import com.example.mindarena.ludo.domain.model.LudoChatMessage
 import com.example.mindarena.ludo.domain.model.LudoChatMessageType
 import com.example.mindarena.ludo.domain.model.LudoCoinWallet
+import com.example.mindarena.ludo.domain.model.LudoConnectionState
 import com.example.mindarena.ludo.domain.model.LudoCosmeticCategory
 import com.example.mindarena.ludo.domain.model.LudoCosmeticItem
 import com.example.mindarena.ludo.domain.model.LudoDataState
@@ -64,6 +66,7 @@ import com.example.mindarena.ludo.domain.repository.RoyalLudoSettingsRepository
 import com.example.mindarena.ludo.navigation.LudoBottomTab
 import com.example.mindarena.ludo.navigation.LudoDestination
 import com.example.mindarena.shared.audio.RoyalArenaFeedbackManager
+import com.google.firebase.database.ServerValue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -206,23 +209,53 @@ class RoyalLudoViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        markActiveRoomMemberOfflineNonBlocking()
+        presenceRepository.setForeground(false)
         presenceRepository.stopLifecycleTracking()
         cancelRoomObservers()
     }
 
+    private fun markActiveRoomMemberOfflineNonBlocking() {
+        val roomId = observedRoomId ?: _uiState.value.activeRoom?.roomId
+        val uid = currentObservedUid ?: (_uiState.value.profileState as? LudoDataState.Ready)?.data?.uid
+        if (roomId.isNullOrBlank() || uid.isNullOrBlank()) return
+        val db = rtdbProvider.databaseOrNull() ?: return
+        runCatching {
+            val memberRef = db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+            memberRef.child("uid").get().addOnSuccessListener { snap ->
+                if (snap.exists()) {
+                    memberRef.updateChildren(
+                        mapOf(
+                            "isOnline" to false,
+                            "connectionStatus" to "offline",
+                            "connectionState" to LudoConnectionState.OFFLINE.name,
+                            "lastSeen" to ServerValue.TIMESTAMP,
+                            "lastSeenAt" to ServerValue.TIMESTAMP
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     fun onAppForegroundChanged(isForeground: Boolean) {
         presenceRepository.setForeground(isForeground)
+        val roomId = observedRoomId ?: _uiState.value.activeRoom?.roomId
+        val uid = currentObservedUid ?: (_uiState.value.profileState as? LudoDataState.Ready)?.data?.uid
+        if (!roomId.isNullOrBlank() && !uid.isNullOrBlank()) {
+            viewModelScope.launch {
+                roomRepository.updateMemberConnectionStatus(roomId, uid, isOnline = isForeground)
+            }
+        }
         if (isForeground) {
             profileRepository.refresh()
-            val roomId = observedRoomId
             if (!roomId.isNullOrBlank()) {
-                val uid = (_uiState.value.profileState as? LudoDataState.Ready)?.data?.uid
-                if (!uid.isNullOrBlank()) {
+                val profile = (_uiState.value.profileState as? LudoDataState.Ready)?.data
+                if (profile != null && _uiState.value.activeRoom?.status == LudoRoomStatus.IN_PROGRESS) {
                     viewModelScope.launch {
-                        val profile = (_uiState.value.profileState as? LudoDataState.Ready)?.data
-                        if (profile != null && _uiState.value.activeRoom?.status == LudoRoomStatus.IN_PROGRESS) {
-                            roomRepository.joinRoomById(profile, roomId)
-                        }
+                        roomRepository.joinRoomById(profile, roomId)
                     }
                 }
             }

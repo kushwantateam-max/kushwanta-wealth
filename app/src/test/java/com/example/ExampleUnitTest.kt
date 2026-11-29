@@ -8,11 +8,14 @@ import com.example.data.model.EmojiMatcher
 import com.example.data.model.TransactionType
 import com.example.domain.calculator.FinanceCalculators
 import com.example.domain.calculator.OfflineTipsData
+import com.example.domain.calculator.WorkHourCostCalculator
+import com.example.domain.util.AvatarResolver
 import com.example.domain.util.SoundEffectManager
 import com.example.domain.util.ToneSpec
 import com.example.domain.voice.VoiceTransactionParser
 import com.example.ui.components.SafeVoiceTextParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -288,5 +291,58 @@ class ExampleUnitTest {
         assertEquals("fitness_center", gym.suggestedIconName)
         assertEquals("#00FFCC", gym.suggestedColorHex)
     }
+
+    @Test
+    fun testLargeCurrencyCalculatorsAndNonFiniteSafety() {
+        // Values > 25,000,000 previously overflowed Int.MAX_VALUE when multiplied by 100.0
+        val largePrincipal = 50_000_000.0
+        val emi = FinanceCalculators.calculateEmi(largePrincipal, 9.0, 20)
+        assertTrue(emi.totalPayment > largePrincipal)
+        assertTrue(emi.totalInterest > 10_000_000.0)
+        assertTrue(emi.monthlyEmi > 400_000.0)
+
+        val interest = FinanceCalculators.calculateInterest(largePrincipal, 8.0, 5.0)
+        assertEquals(20_000_000.0, interest.simpleInterest, 0.01)
+        assertTrue(interest.maturityCompound > 70_000_000.0)
+
+        val billSplit = FinanceCalculators.calculateBillSplit(30_000_000.0, 2, 10.0)
+        assertEquals(33_000_000.0, billSplit.totalWithTip, 0.01)
+        assertEquals(16_500_000.0, billSplit.perPersonShare, 0.01)
+
+        val inflation = FinanceCalculators.calculateInflationImpact(40_000_000.0, 6.0, 10)
+        assertTrue(inflation.futureValueRequired > 40_000_000.0)
+
+        // Non-finite inputs must never throw IllegalArgumentException
+        val nanEmi = FinanceCalculators.calculateEmi(Double.NaN, 10.0, 5)
+        assertEquals(0.0, nanEmi.monthlyEmi, 0.001)
+        val infInterest = FinanceCalculators.calculateInterest(Double.POSITIVE_INFINITY, 10.0, 5.0)
+        assertEquals(0.0, infInterest.maturityCompound, 0.001)
+        assertEquals(0.0, FinanceCalculators.calculateDailySavingsRequired(Double.NaN, 0.0, 10), 0.001)
+        assertNull(WorkHourCostCalculator.evaluatePurchase(Double.NaN, 5000.0))
+    }
+
+    @Test
+    fun testAvatarResolverShareableAndDeterministicPresetFallback() {
+        val emailUid = "user_email_abc_123"
+        val presetA = AvatarResolver.presetForUid(emailUid)
+        val presetB = AvatarResolver.presetForUid(emailUid)
+        assertTrue(AvatarResolver.isPresetAvatar(presetA))
+        assertEquals(presetA, presetB)
+
+        // Local file:// photo must stay visible locally, but never be written to RTDB
+        val localGalleryUri = "file:///data/user/0/com.example/files/koshvanta_profile_avatar.jpg"
+        val localResolved = AvatarResolver.resolveLocalPhotoUrl(localGalleryUri, null, null, emailUid)
+        assertEquals(localGalleryUri, localResolved)
+
+        val rtdbShareable = AvatarResolver.resolveShareableRtdbPhotoUrl(localGalleryUri, null, null, emailUid)
+        assertFalse(rtdbShareable.startsWith("file://"))
+        assertEquals(presetA, rtdbShareable)
+
+        // Google HTTPS photo is preserved and upgraded from s96-c to s256-c
+        val googleUrl = "https://lh3.googleusercontent.com/a/example=s96-c"
+        val rtdbGoogle = AvatarResolver.resolveShareableRtdbPhotoUrl("", googleUrl, null, emailUid)
+        assertEquals("https://lh3.googleusercontent.com/a/example=s256-c", rtdbGoogle)
+    }
 }
+
 

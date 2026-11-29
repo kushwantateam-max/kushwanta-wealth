@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.example.domain.util.AvatarResolver
 import com.example.mindarena.ludo.domain.model.LudoGameMode
 import com.example.mindarena.ludo.domain.model.LudoTokenColor
 import com.example.mindarena.ludo.navigation.LudoBottomTab
@@ -247,28 +248,47 @@ fun PlayerAvatar(
         .ifBlank { "K" }
 
     Box(modifier = modifier.size(size)) {
+        val isPreset = AvatarResolver.isPresetAvatar(photoUrl)
+        val presetStyle = if (isPreset) AvatarResolver.resolvePresetStyle(photoUrl) else null
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
                 .background(
-                    Brush.linearGradient(
-                        listOf(
-                            colors.secondaryGlass,
-                            colors.elevatedSurface
+                    if (presetStyle != null) {
+                        Brush.linearGradient(
+                            listOf(
+                                Color(presetStyle.startColorArgb),
+                                Color(presetStyle.endColorArgb)
+                            )
                         )
-                    )
+                    } else {
+                        Brush.linearGradient(
+                            listOf(
+                                colors.secondaryGlass,
+                                colors.elevatedSurface
+                            )
+                        )
+                    }
                 )
-                .border(ringWidth, ringColor, CircleShape),
+                .border(
+                    ringWidth,
+                    if (frameHighlightColor == null && borderColor == null && presetStyle != null) {
+                        Color(presetStyle.accentColorArgb)
+                    } else {
+                        ringColor
+                    },
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = initials,
-                color = colors.goldAccent,
+                color = presetStyle?.let { Color(it.accentColorArgb) } ?: colors.goldAccent,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = (size.value * 0.34f).sp
             )
-            if (!photoUrl.isNullOrBlank()) {
+            if (!photoUrl.isNullOrBlank() && !isPreset) {
                 AsyncImage(
                     model = photoUrl,
                     contentDescription = "$displayName avatar",

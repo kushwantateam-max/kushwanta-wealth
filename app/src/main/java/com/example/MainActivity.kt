@@ -420,8 +420,10 @@ fun KoshvantaApp(
     }
 
     LaunchedEffect(hasCompletedOnboardingAuth, isAppLocked) {
-        socialViewModel.setAppForeground(hasCompletedOnboardingAuth && !isAppLocked)
-        if (hasCompletedOnboardingAuth && !isAppLocked) {
+        val foregroundActive = hasCompletedOnboardingAuth && !isAppLocked
+        viewModel.setAppForegroundPresence(foregroundActive)
+        socialViewModel.setAppForeground(foregroundActive)
+        if (foregroundActive) {
             socialViewModel.refreshProfile()
         }
     }
@@ -489,11 +491,14 @@ fun KoshvantaApp(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     viewModel.checkInDailyLogin()
-                    if (hasCompletedOnboardingAuth && !isAppLocked) {
+                    val foregroundActive = hasCompletedOnboardingAuth && !isAppLocked
+                    viewModel.setAppForegroundPresence(foregroundActive)
+                    if (foregroundActive) {
                         socialViewModel.setAppForeground(true)
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    viewModel.setAppForegroundPresence(false)
                     socialViewModel.setAppForeground(false)
                 }
                 else -> Unit
@@ -502,6 +507,7 @@ fun KoshvantaApp(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setAppForegroundPresence(false)
             socialViewModel.setAppForeground(false)
         }
     }

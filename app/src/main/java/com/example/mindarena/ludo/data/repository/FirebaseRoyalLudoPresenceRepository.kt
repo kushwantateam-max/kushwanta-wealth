@@ -92,6 +92,8 @@ class FirebaseRoyalLudoPresenceRepository(
                 userPresenceRef.onDisconnect().updateChildren(
                     mapOf(
                         "isOnline" to false,
+                        "connectionStatus" to "offline",
+                        "lastSeen" to ServerValue.TIMESTAMP,
                         "lastSeenAt" to ServerValue.TIMESTAMP,
                         "connectionState" to LudoConnectionState.OFFLINE.name,
                         "activityStatus" to "OFFLINE",
@@ -149,10 +151,13 @@ class FirebaseRoyalLudoPresenceRepository(
         runCatching {
             userPresenceRef.updateChildren(
                 mapOf(
+                    "isOnline" to isForeground,
+                    "connectionStatus" to if (isForeground) "online" else "offline",
                     "currentRoomId" to (roomId ?: ""),
                     "currentGameSuite" to (activeGameSuite ?: ""),
                     "currentGameLabel" to (activeGameLabel ?: ""),
                     "activityStatus" to activity,
+                    "lastSeen" to ServerValue.TIMESTAMP,
                     "lastSeenAt" to ServerValue.TIMESTAMP
                 )
             ).awaitResult()
@@ -179,11 +184,14 @@ class FirebaseRoyalLudoPresenceRepository(
         runCatching {
             userPresenceRef.updateChildren(
                 mapOf(
+                    "isOnline" to isForeground,
+                    "connectionStatus" to if (isForeground) "online" else "offline",
                     "currentRoomId" to (activeRoomId ?: ""),
                     "currentGameSuite" to (activeGameSuite ?: ""),
                     "currentGameLabel" to (activeGameLabel ?: ""),
                     "currentSpectatingMatchId" to (spectatingMatchId ?: ""),
                     "activityStatus" to computeActivityStatus(),
+                    "lastSeen" to ServerValue.TIMESTAMP,
                     "lastSeenAt" to ServerValue.TIMESTAMP
                 )
             ).awaitResult()
@@ -207,9 +215,12 @@ class FirebaseRoyalLudoPresenceRepository(
         runCatching {
             userPresenceRef.updateChildren(
                 mapOf(
+                    "isOnline" to isForeground,
+                    "connectionStatus" to if (isForeground) "online" else "offline",
                     "currentSpectatingMatchId" to (spectatingMatchId ?: ""),
                     "currentGameLabel" to (activeGameLabel ?: ""),
                     "activityStatus" to computeActivityStatus(),
+                    "lastSeen" to ServerValue.TIMESTAMP,
                     "lastSeenAt" to ServerValue.TIMESTAMP
                 )
             ).awaitResult()
@@ -252,9 +263,12 @@ class FirebaseRoyalLudoPresenceRepository(
         } else {
             LudoConnectionState.BACKGROUNDED
         }
+        val connectionStatusLabel = if (isForeground) "online" else "offline"
         val payload = mutableMapOf<String, Any>(
             "uid" to uid,
             "isOnline" to isForeground,
+            "connectionStatus" to connectionStatusLabel,
+            "lastSeen" to ServerValue.TIMESTAMP,
             "lastSeenAt" to ServerValue.TIMESTAMP,
             "connectionState" to connectionState.name,
             "activityStatus" to computeActivityStatus(),

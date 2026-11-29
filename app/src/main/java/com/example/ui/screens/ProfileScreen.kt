@@ -92,6 +92,7 @@ import com.example.data.model.TransactionType
 import com.example.data.model.TransactionWithDetails
 import com.example.data.prefs.AppPreferences
 import com.example.domain.calculator.FinanceCalculators
+import com.example.domain.util.AvatarResolver
 import com.example.ui.components.AchievementsModalSheet
 import com.example.ui.components.ArenaProgressStore
 import com.example.ui.components.GlassCard
@@ -897,7 +898,28 @@ fun ProfileAvatarImage(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    if (photoUri.isNotBlank()) {
+    if (AvatarResolver.isPresetAvatar(photoUri)) {
+        val presetStyle = AvatarResolver.resolvePresetStyle(photoUri)
+        Box(
+            modifier = modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(presetStyle.startColorArgb),
+                        Color(presetStyle.endColorArgb)
+                    )
+                )
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = presetStyle.monogramBadge,
+                color = Color(presetStyle.accentColorArgb),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    } else if (photoUri.isNotBlank()) {
         AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(photoUri)

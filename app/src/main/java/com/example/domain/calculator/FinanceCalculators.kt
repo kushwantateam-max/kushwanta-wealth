@@ -86,8 +86,13 @@ data class StreakChallengeSummary(
 
 object FinanceCalculators {
 
+    private fun roundCurrency(value: Double): Double {
+        if (!value.isFinite()) return 0.0
+        return kotlin.math.round(value * 100.0) / 100.0
+    }
+
     fun calculateEmi(principal: Double, annualRatePercent: Double, tenureYears: Int): EmiResult {
-        if (principal <= 0 || tenureYears <= 0) {
+        if (!principal.isFinite() || !annualRatePercent.isFinite() || principal <= 0 || tenureYears <= 0) {
             return EmiResult(0.0, 0.0, 0.0, emptyList())
         }
         val months = tenureYears * 12
@@ -95,7 +100,8 @@ object FinanceCalculators {
 
         val emi = if (monthlyRate > 0) {
             val factor = (1.0 + monthlyRate).pow(months.toDouble())
-            (principal * monthlyRate * factor) / (factor - 1.0)
+            if (!factor.isFinite() || factor <= 1.0) principal / months
+            else (principal * monthlyRate * factor) / (factor - 1.0)
         } else {
             principal / months
         }
@@ -127,17 +133,17 @@ object FinanceCalculators {
         val flatMonthlyEmi = (principal + flatTotalInterest) / months
 
         return EmiResult(
-            monthlyEmi = (emi * 100.0).roundToInt() / 100.0,
-            totalInterest = (totalInterest * 100.0).roundToInt() / 100.0,
-            totalPayment = (totalPayment * 100.0).roundToInt() / 100.0,
+            monthlyEmi = roundCurrency(emi),
+            totalInterest = roundCurrency(totalInterest),
+            totalPayment = roundCurrency(totalPayment),
             schedule = schedule,
-            flatMonthlyEmi = (flatMonthlyEmi * 100.0).roundToInt() / 100.0,
-            flatTotalInterest = (flatTotalInterest * 100.0).roundToInt() / 100.0
+            flatMonthlyEmi = roundCurrency(flatMonthlyEmi),
+            flatTotalInterest = roundCurrency(flatTotalInterest)
         )
     }
 
     fun calculateInterest(principal: Double, annualRatePercent: Double, years: Double, compoundTimesPerYear: Int = 12): InterestResult {
-        if (principal <= 0 || years <= 0) {
+        if (!principal.isFinite() || !annualRatePercent.isFinite() || !years.isFinite() || principal <= 0 || years <= 0) {
             return InterestResult(0.0, 0.0, 0.0, 0.0)
         }
         val r = annualRatePercent / 100.0
@@ -149,46 +155,54 @@ object FinanceCalculators {
         val ci = maturityCompound - principal
 
         return InterestResult(
-            simpleInterest = (si * 100.0).roundToInt() / 100.0,
-            compoundInterest = (ci * 100.0).roundToInt() / 100.0,
-            maturitySimple = (maturitySimple * 100.0).roundToInt() / 100.0,
-            maturityCompound = (maturityCompound * 100.0).roundToInt() / 100.0
+            simpleInterest = roundCurrency(si),
+            compoundInterest = roundCurrency(ci),
+            maturitySimple = roundCurrency(maturitySimple),
+            maturityCompound = roundCurrency(maturityCompound)
         )
     }
 
     fun calculateBillSplit(totalAmount: Double, numberOfPeople: Int, tipPercent: Double = 0.0): BillSplitResult {
+        if (!totalAmount.isFinite() || totalAmount < 0.0) {
+            return BillSplitResult(0.0, 0.0, 0.0)
+        }
+        val safeTip = if (tipPercent.isFinite() && tipPercent >= 0.0) tipPercent else 0.0
         val people = numberOfPeople.coerceAtLeast(1)
-        val tip = totalAmount * (tipPercent / 100.0)
+        val tip = totalAmount * (safeTip / 100.0)
         val grandTotal = totalAmount + tip
         val perPerson = grandTotal / people
         return BillSplitResult(
-            perPersonShare = (perPerson * 100.0).roundToInt() / 100.0,
-            tipAmount = (tip * 100.0).roundToInt() / 100.0,
-            totalWithTip = (grandTotal * 100.0).roundToInt() / 100.0
+            perPersonShare = roundCurrency(perPerson),
+            tipAmount = roundCurrency(tip),
+            totalWithTip = roundCurrency(grandTotal)
         )
     }
 
     fun calculateInflationImpact(presentValue: Double, annualInflationPercent: Double, years: Int): InflationResult {
-        if (presentValue <= 0 || years <= 0) {
+        if (!presentValue.isFinite() || !annualInflationPercent.isFinite() || presentValue <= 0 || years <= 0) {
             return InflationResult(0.0, 0.0, 0.0)
         }
         val i = annualInflationPercent / 100.0
         val factor = (1.0 + i).pow(years.toDouble())
+        if (!factor.isFinite() || factor <= 0.0) {
+            return InflationResult(0.0, 0.0, 0.0)
+        }
         val futureNeeded = presentValue * factor
         val purchasingPowerRemaining = presentValue / factor
         val loss = presentValue - purchasingPowerRemaining
 
         return InflationResult(
-            futureValueRequired = (futureNeeded * 100.0).roundToInt() / 100.0,
-            purchasingPowerRemaining = (purchasingPowerRemaining * 100.0).roundToInt() / 100.0,
-            lossOfPurchasingPower = (loss * 100.0).roundToInt() / 100.0
+            futureValueRequired = roundCurrency(futureNeeded),
+            purchasingPowerRemaining = roundCurrency(purchasingPowerRemaining),
+            lossOfPurchasingPower = roundCurrency(loss)
         )
     }
 
     fun calculateDailySavingsRequired(targetAmount: Double, currentAmount: Double, daysRemaining: Int): Double {
+        if (!targetAmount.isFinite() || !currentAmount.isFinite()) return 0.0
         val remaining = (targetAmount - currentAmount).coerceAtLeast(0.0)
         val days = daysRemaining.coerceAtLeast(1)
-        return ((remaining / days) * 100.0).roundToInt() / 100.0
+        return roundCurrency(remaining / days)
     }
 
     fun calculateHealthScore(totalIncome: Double, totalExpense: Double, totalBudget: Double): HealthScoreResult {
@@ -633,7 +647,7 @@ object WorkHourCostCalculator {
             }
             i += 2
         }
-        return total.coerceAtLeast(0.0)
+        return if (total.isFinite()) total.coerceAtLeast(0.0) else 0.0
     }
 
     fun computeRates(
@@ -641,9 +655,9 @@ object WorkHourCostCalculator {
         dailyWorkHours: Double = DEFAULT_DAILY_WORK_HOURS,
         workDaysPerMonth: Double = DEFAULT_WORK_DAYS_PER_MONTH
     ): WorkRateSummary {
-        val safeHours = dailyWorkHours.coerceIn(1.0, 16.0)
-        val safeDays = workDaysPerMonth.coerceIn(1.0, 31.0)
-        val safeIncome = monthlyIncome.coerceAtLeast(0.0)
+        val safeHours = if (dailyWorkHours.isFinite()) dailyWorkHours.coerceIn(1.0, 16.0) else DEFAULT_DAILY_WORK_HOURS
+        val safeDays = if (workDaysPerMonth.isFinite()) workDaysPerMonth.coerceIn(1.0, 31.0) else DEFAULT_WORK_DAYS_PER_MONTH
+        val safeIncome = if (monthlyIncome.isFinite()) monthlyIncome.coerceAtLeast(0.0) else 0.0
         if (safeIncome <= 0.0) {
             return WorkRateSummary(
                 monthlyIncome = 0.0,
@@ -673,7 +687,7 @@ object WorkHourCostCalculator {
         dailyWorkHours: Double = DEFAULT_DAILY_WORK_HOURS,
         workDaysPerMonth: Double = DEFAULT_WORK_DAYS_PER_MONTH
     ): LifeEnergyCostResult? {
-        if (expenseAmount <= 0.0) return null
+        if (!expenseAmount.isFinite() || expenseAmount <= 0.0) return null
         val rates = computeRates(monthlyIncome, dailyWorkHours, workDaysPerMonth)
         if (!rates.isConfigured) return null
 
@@ -683,12 +697,19 @@ object WorkHourCostCalculator {
         }
 
         val totalHours = expenseAmount / rates.hourlyRate
+        if (!totalHours.isFinite()) return null
         val hoursPerDayInt = rates.dailyWorkHours.roundToInt().coerceAtLeast(1)
-        var days = kotlin.math.floor(totalHours / rates.dailyWorkHours).toInt()
-        var remHours = (totalHours - (days * rates.dailyWorkHours)).roundToInt()
+        val rawDays = kotlin.math.floor(totalHours / rates.dailyWorkHours)
+        var days = if (rawDays >= (Int.MAX_VALUE - 2).toDouble()) {
+            Int.MAX_VALUE - 2
+        } else {
+            rawDays.toInt().coerceAtLeast(0)
+        }
+        var remHours = (totalHours - (days.toDouble() * rates.dailyWorkHours))
+            .let { if (it.isFinite()) it.roundToInt().coerceAtLeast(0) else 0 }
 
         if (remHours >= hoursPerDayInt) {
-            days += 1
+            if (days < Int.MAX_VALUE) days += 1
             remHours = 0
         }
 

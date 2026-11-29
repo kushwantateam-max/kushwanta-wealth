@@ -30,11 +30,13 @@ import com.example.data.repository.BillToggleResult
 import com.example.data.repository.KoshvantaRepository
 import com.example.domain.calculator.FinanceCalculators
 import com.example.domain.calculator.HealthScoreResult
+import com.example.domain.util.AvatarResolver
 import com.example.domain.util.EmailAuthOutcome
 import com.example.domain.util.GoogleSignInOutcome
 import com.example.domain.util.NotificationHelper
 import com.example.domain.util.PasswordResetOutcome
 import com.example.domain.util.ProfileSyncManager
+import com.example.domain.util.RealtimeUserPresenceSync
 import com.example.domain.util.ReportExporter
 import com.example.domain.util.SoundEffectManager
 import com.example.domain.voice.VoiceParseResult
@@ -104,6 +106,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     private val repository = KoshvantaRepository(db.dao(), prefs)
     private val championsEngine = ChampionsLeaderboardEngine(application)
     private val realtimeLeaderboardSync = RealtimeLeaderboardSyncManager(application)
+    private val userPresenceSync = RealtimeUserPresenceSync(application)
     private val arenaPrefs: SharedPreferences =
         appContext.getSharedPreferences("kushwanta_mind_arena_prefs", Context.MODE_PRIVATE)
     private val inFlightBillIds: MutableSet<Long> = Collections.synchronizedSet(mutableSetOf())
@@ -383,8 +386,13 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setAppForegroundPresence(isForeground: Boolean) {
+        userPresenceSync.setForeground(isForeground)
+    }
+
     override fun onCleared() {
         runCatching { arenaPrefs.unregisterOnSharedPreferenceChangeListener(arenaPrefsListener) }
+        runCatching { userPresenceSync.release(markOffline = true) }
         runCatching { realtimeLeaderboardSync.release() }
         super.onCleared()
     }
@@ -604,8 +612,12 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
             ?: return
         val uid = authUser.uid
         val cleanName = displayName.trim().ifBlank { "Koshvanta Explorer" }
-        val remotePhoto = photoUri.trim()
-            .takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        val rtdbPhoto = AvatarResolver.resolveShareableRtdbPhotoUrl(
+            localPrefPhoto = photoUri,
+            firebasePhotoUrl = authUser.photoUrl?.toString(),
+            existingRtdbPhoto = null,
+            uid = uid
+        )
 
         runCatching {
             val profileUpdate = UserProfileChangeRequest.Builder()
@@ -618,13 +630,11 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         val db = FirebaseBootstrap.getDatabase(appContext) ?: return
-        val usersPatch = buildMap<String, Any> {
-            put("name", cleanName)
-            put("lastActive", ServerValue.TIMESTAMP)
-            if (remotePhoto != null) {
-                put("photoUrl", remotePhoto)
-            }
-        }
+        val usersPatch = mapOf(
+            "name" to cleanName,
+            "photoUrl" to rtdbPhoto,
+            "lastActive" to ServerValue.TIMESTAMP
+        )
         runCatching {
             db.getReference("users").child(uid).updateChildren(usersPatch)
         }
@@ -633,16 +643,36 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         runCatching {
             ludoProfileRef.child("playerId").get().addOnSuccessListener { snapshot ->
                 if (snapshot.exists()) {
-                    val ludoPatch = buildMap<String, Any> {
-                        put("displayName", cleanName)
-                        put("updatedAt", ServerValue.TIMESTAMP)
-                        if (remotePhoto != null) {
-                            put("photoUrl", remotePhoto)
-                        }
-                    }
+                    val ludoPatch = mapOf(
+                        "displayName" to cleanName,
+                        "photoUrl" to rtdbPhoto,
+                        "updatedAt" to ServerValue.TIMESTAMP
+                    )
                     ludoProfileRef.updateChildren(ludoPatch)
                 }
             }
+        }
+
+        runCatching {
+            db.getReference(RoyalLudoRtdbPaths.LUDO_PRESENCE).child(uid).child("currentRoomId")
+                .get().addOnSuccessListener { roomSnap ->
+                    val roomId = roomSnap.getValue(String::class.java)?.takeIf { it.isNotBlank() }
+                        ?: return@addOnSuccessListener
+                    val memberRef = db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS)
+                        .child(roomId).child(uid)
+                    memberRef.child("uid").get().addOnSuccessListener { memberSnap ->
+                        if (memberSnap.exists()) {
+                            memberRef.updateChildren(
+                                mapOf(
+                                    "displayName" to cleanName,
+                                    "photoUrl" to rtdbPhoto,
+                                    "lastSeen" to ServerValue.TIMESTAMP,
+                                    "lastSeenAt" to ServerValue.TIMESTAMP
+                                )
+                            )
+                        }
+                    }
+                }
         }
     }
 
@@ -654,6 +684,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
             when (val outcome = ProfileSyncManager.signInWithGoogle(activityContext, prefs)) {
                 is GoogleSignInOutcome.Success -> {
                     realtimeLeaderboardSync.startObservingAuthAndLeaderboard()
+                    userPresenceSync.setForeground(true)
                     refreshLeaderboardState()
                     SoundEffectManager.playAchievementChime()
                     _toastMessage.value = "Signed in as ${outcome.displayName}"
@@ -673,6 +704,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun signOutGoogleProfile(context: Context) {
         viewModelScope.launch {
+            userPresenceSync.markOfflineImmediately()
             realtimeLeaderboardSync.clearPresenceOnSignOut()
             ProfileSyncManager.signOutGoogle(context, prefs)
             refreshLeaderboardState()
@@ -817,12 +849,14 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setDailyAndWeeklyLimits(dailyDisplay: Double, weeklyDisplay: Double) {
-        prefs.setDailySpendingLimitUsd(toUsd(dailyDisplay))
-        prefs.setWeeklyBudgetLimitUsd(toUsd(weeklyDisplay))
+        if (!dailyDisplay.isFinite() || !weeklyDisplay.isFinite()) return
+        prefs.setDailySpendingLimitUsd(toUsd(dailyDisplay.coerceAtLeast(0.0)))
+        prefs.setWeeklyBudgetLimitUsd(toUsd(weeklyDisplay.coerceAtLeast(0.0)))
         _toastMessage.value = "Daily & Weekly spending guardrails updated"
     }
 
     fun updateWorkRateSettings(monthlyIncomeDisplay: Double, dailyHours: Double) {
+        if (!monthlyIncomeDisplay.isFinite() || !dailyHours.isFinite()) return
         val safeHours = dailyHours.coerceIn(1.0, 16.0)
         val incomeUsd = if (monthlyIncomeDisplay > 0.0) toUsd(monthlyIncomeDisplay) else 0.0
         prefs.setWorkMonthlyIncomeUsd(incomeUsd)
@@ -868,11 +902,15 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toUsd(displayAmount: Double): Double {
+        if (!displayAmount.isFinite()) return 0.0
         val rate = currentCurrency.value.exchangeRateToUsd
         return if (rate > 0) displayAmount / rate else displayAmount
     }
 
-    fun fromUsd(usdAmount: Double): Double = usdAmount * currentCurrency.value.exchangeRateToUsd
+    fun fromUsd(usdAmount: Double): Double {
+        if (!usdAmount.isFinite()) return 0.0
+        return usdAmount * currentCurrency.value.exchangeRateToUsd
+    }
 
     fun formatAmount(amountInUsd: Double): String {
         val converted = fromUsd(amountInUsd)
@@ -927,12 +965,12 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
             }
             i += 2
         }
-        return total
+        return if (total.isFinite()) total else 0.0
     }
 
     fun saveQuickTransaction(availableAccounts: List<AccountEntity>, availableCategories: List<CategoryEntity>) {
         val enteredDisplayAmount = evaluateKeypadExpression()
-        if (enteredDisplayAmount <= 0.0) {
+        if (!enteredDisplayAmount.isFinite() || enteredDisplayAmount <= 0.0) {
             SoundEffectManager.playErrorTone()
             _toastMessage.value = "Please enter a valid amount greater than 0"
             return
@@ -1215,7 +1253,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         categoryName: String,
         isExpense: Boolean = true
     ) {
-        if (title.isBlank() || displayAmount <= 0.0) return
+        if (title.isBlank() || !displayAmount.isFinite() || displayAmount <= 0.0) return
         viewModelScope.launch {
             val cleanEmoji = emoji.ifBlank { EmojiMatcher.suggestEmoji(title) }
             val preset = QuickPresetEntity(
@@ -1250,7 +1288,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         receiptUri: String? = oldTx.receiptUri,
         splitDetails: String = oldTx.splitDetails
     ) {
-        if (newDisplayAmount <= 0.0) return
+        if (!newDisplayAmount.isFinite() || newDisplayAmount <= 0.0) return
         viewModelScope.launch {
             val updated = oldTx.copy(
                 amount = toUsd(newDisplayAmount),
@@ -1318,7 +1356,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Transfers, Accounts, Categories, Budgets, Goals, Bills, Debts ---
     fun executeTransfer(fromAccountId: Long, toAccountId: Long, displayAmount: Double, note: String) {
-        if (displayAmount <= 0.0) {
+        if (!displayAmount.isFinite() || displayAmount <= 0.0) {
             SoundEffectManager.playErrorTone()
             _toastMessage.value = "Please enter a transfer amount greater than 0"
             return
@@ -1357,7 +1395,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addAccount(name: String, type: AccountType, initialDisplayBalance: Double, colorHex: String) {
-        if (name.isBlank()) return
+        if (name.isBlank() || !initialDisplayBalance.isFinite()) return
         viewModelScope.launch {
             val account = AccountEntity(
                 bookId = _currentBook.value.id,
@@ -1414,7 +1452,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         finish: MetalCardFinish,
         onCreated: (Long) -> Unit = {}
     ) {
-        if (name.isBlank()) return
+        if (name.isBlank() || !balanceInCurrency.isFinite() || !monthlyLimitInCurrency.isFinite()) return
         viewModelScope.launch {
             val existing = repository.getAccounts(_currentBook.value.id).first()
             val rate = currency.exchangeRateToUsd.takeIf { it > 0.0 } ?: 1.0
@@ -1458,6 +1496,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
         setPrimary: Boolean,
         onUpdated: () -> Unit = {}
     ) {
+        if (!newBalanceInCurrency.isFinite() || !newMonthlyLimitInCurrency.isFinite()) return
         viewModelScope.launch {
             val rate = newCurrency.exchangeRateToUsd.takeIf { it > 0.0 } ?: 1.0
             val updated = account.copy(
@@ -1501,7 +1540,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addBudget(categoryId: Long, displayLimit: Double) {
-        if (displayLimit <= 0.0) return
+        if (!displayLimit.isFinite() || displayLimit <= 0.0) return
         val cal = Calendar.getInstance()
         val limitUsd = toUsd(displayLimit)
         viewModelScope.launch {
@@ -1531,7 +1570,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addBillReminder(title: String, displayAmount: Double, daysUntilDue: Int) {
-        if (title.isBlank() || displayAmount <= 0.0) return
+        if (title.isBlank() || !displayAmount.isFinite() || displayAmount <= 0.0) return
         viewModelScope.launch {
             repository.insertBill(
                 BillReminderEntity(
@@ -1588,13 +1627,13 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addSavingsGoal(name: String, targetDisplay: Double, initialDisplay: Double, colorHex: String) {
-        if (name.isBlank() || targetDisplay <= 0.0) return
+        if (name.isBlank() || !targetDisplay.isFinite() || targetDisplay <= 0.0 || !initialDisplay.isFinite()) return
         viewModelScope.launch {
             val goal = SavingsGoalEntity(
                 bookId = _currentBook.value.id,
                 name = name.trim(),
                 targetAmount = toUsd(targetDisplay),
-                currentAmount = toUsd(initialDisplay),
+                currentAmount = toUsd(initialDisplay.coerceAtLeast(0.0)),
                 colorHex = colorHex
             )
             repository.insertGoal(goal)
@@ -1605,7 +1644,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun depositToGoal(goalId: Long, depositAmountUsd: Double, accountId: Long) {
-        if (depositAmountUsd <= 0.0) return
+        if (!depositAmountUsd.isFinite() || depositAmountUsd <= 0.0) return
         viewModelScope.launch {
             repository.updateGoalDeposit(goalId, depositAmountUsd, accountId, _currentBook.value.id)
             SoundEffectManager.playSuccessChime()
@@ -1614,7 +1653,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun addDebt(personName: String, displayAmount: Double, isLent: Boolean, note: String) {
-        if (personName.isBlank() || displayAmount <= 0.0) return
+        if (personName.isBlank() || !displayAmount.isFinite() || displayAmount <= 0.0) return
         viewModelScope.launch {
             val debt = DebtEntity(
                 bookId = _currentBook.value.id,
@@ -1882,6 +1921,7 @@ class KoshvantaViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun signOutToWelcome(context: Context) {
         viewModelScope.launch {
+            userPresenceSync.markOfflineImmediately()
             realtimeLeaderboardSync.clearPresenceOnSignOut()
             ProfileSyncManager.signOutGoogle(context, prefs)
             prefs.softSignOutSession()

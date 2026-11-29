@@ -2,6 +2,7 @@ package com.example.mindarena.ludo.data.repository
 
 import android.content.Context
 import com.example.data.prefs.AppPreferences
+import com.example.domain.util.AvatarResolver
 import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbPaths
 import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbProvider
 import com.example.mindarena.ludo.data.firebase.awaitResult
@@ -430,9 +431,16 @@ class FirebaseRoyalLudoRegistrationRepository(
                 ?: rtdbRecord?.displayName?.takeIf { it.isNotBlank() }
                 ?: firebaseUser?.displayName?.takeIf { it.isNotBlank() }
                 ?: "Koshvanta Player"
-            val resolvedPhoto = local.prefPhoto.trim().takeIf { it.isNotBlank() }
-                ?: rtdbRecord?.photoUrl?.takeIf { it.isNotBlank() }
-                ?: firebaseUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }
+            val resolvedPhoto = if (isAuthenticated) {
+                AvatarResolver.resolveLocalPhotoUrl(
+                    localPrefPhoto = local.prefPhoto,
+                    rtdbPhotoUrl = rtdbRecord?.photoUrl,
+                    firebasePhotoUrl = firebaseUser?.photoUrl?.toString(),
+                    uid = resolvedUid
+                )
+            } else {
+                local.prefPhoto.trim().takeIf { it.isNotBlank() }
+            }
 
             val ludoXp = (rtdbRecord?.arenaXp ?: 0L).coerceAtLeast(0L)
             val levelInfo = RoyalLudoProgressionEngine.calculateLevelInfo(ludoXp)
@@ -512,21 +520,27 @@ class FirebaseRoyalLudoRegistrationRepository(
             val resolvedName = customLocalName
                 ?: firebaseUser.displayName?.takeIf { it.isNotBlank() }
                 ?: "Koshvanta Player"
-            val resolvedPhoto = appPrefs.profilePhotoUri.value.trim().takeIf { it.isNotBlank() }
-                ?: firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
-                ?: ""
+            val localPrefPhoto = appPrefs.profilePhotoUri.value.trim()
+            val firebasePhoto = firebaseUser.photoUrl?.toString()?.trim()
             val provider = appPrefs.authProvider.value.ifBlank { "firebase" }
             val currentStreak = appPrefs.streakCount.value
 
             try {
                 val existingSnapshot = profileRef.get().awaitResult()
                 val existingId = existingSnapshot.child("playerId").getValue(String::class.java)
-                val rtdbPhoto = resolvedPhoto.takeIf {
-                    it.startsWith("http://") || it.startsWith("https://")
-                } ?: existingSnapshot.child("photoUrl").getValue(String::class.java)
-                    ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-                    ?: firebaseUser.photoUrl?.toString()?.takeIf { it.isNotBlank() }
-                    ?: ""
+                val existingRtdbPhoto = existingSnapshot.child("photoUrl").getValue(String::class.java)
+                val rtdbPhoto = AvatarResolver.resolveShareableRtdbPhotoUrl(
+                    localPrefPhoto = localPrefPhoto,
+                    firebasePhotoUrl = firebasePhoto,
+                    existingRtdbPhoto = existingRtdbPhoto,
+                    uid = uid
+                )
+                val resolvedPhoto = AvatarResolver.resolveLocalPhotoUrl(
+                    localPrefPhoto = localPrefPhoto,
+                    rtdbPhotoUrl = rtdbPhoto,
+                    firebasePhotoUrl = firebasePhoto,
+                    uid = uid
+                )
                 if (LudoPlayerId.isValidFormat(existingId)) {
                     val permanentId = existingId!!.trim().uppercase()
                     claimOrVerifyRegistry(registryRootRef, permanentId, uid)

@@ -1,6 +1,7 @@
 package com.example.mindarena.ludo.data.repository
 
 import android.content.Context
+import com.example.domain.util.AvatarResolver
 import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbPaths
 import com.example.mindarena.ludo.data.firebase.RoyalLudoRtdbProvider
 import com.example.mindarena.ludo.data.firebase.awaitResult
@@ -29,6 +30,7 @@ import com.example.mindarena.ludo.domain.repository.RoyalLudoPresenceRepository
 import com.example.mindarena.ludo.domain.repository.RoyalLudoRoomRepository
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.Transaction
@@ -241,14 +243,28 @@ class FirebaseRoyalLudoRoomRepository(
 
             // Reconnect recovery if player is already seated in this room (even IN_PROGRESS)
             val existingSelfSnap = membersRef.child(uid).get().awaitResult()
+            val firebasePhoto = rtdbProvider.currentAuthenticatedUser()?.photoUrl?.toString()
             if (existingSelfSnap.exists()) {
+                val rtdbPhoto = AvatarResolver.resolveShareableRtdbPhotoUrl(
+                    localPrefPhoto = profile.photoUrl,
+                    firebasePhotoUrl = firebasePhoto,
+                    existingRtdbPhoto = existingSelfSnap.child("photoUrl").getValue(String::class.java),
+                    uid = uid
+                )
                 membersRef.child(uid).updateChildren(
-                    mapOf(
-                        "isOnline" to true,
-                        "connectionState" to LudoConnectionState.ONLINE.name,
-                        "lastSeenAt" to ServerValue.TIMESTAMP
-                    )
+                    buildMap<String, Any> {
+                        put("isOnline", true)
+                        put("connectionStatus", "online")
+                        put("connectionState", LudoConnectionState.ONLINE.name)
+                        put("lastSeen", ServerValue.TIMESTAMP)
+                        put("lastSeenAt", ServerValue.TIMESTAMP)
+                        if (profile.displayName.isNotBlank()) {
+                            put("displayName", profile.displayName)
+                        }
+                        put("photoUrl", rtdbPhoto)
+                    }
                 ).awaitResult()
+                attachMemberDisconnectHook(db, roomId, uid)
                 presenceRepository.updateCurrentRoomId(roomId)
                 val fullRoom = fetchRoomSnapshot(roomId) ?: parsedRoom
                 return LudoOperationResult.Success(fullRoom)
@@ -257,6 +273,13 @@ class FirebaseRoyalLudoRoomRepository(
             if (!parsedRoom.status.isJoinable) {
                 return LudoOperationResult.Error("This match has already started or completed.")
             }
+
+            val shareableJoinPhoto = AvatarResolver.resolveShareableRtdbPhotoUrl(
+                localPrefPhoto = profile.photoUrl,
+                firebasePhotoUrl = firebasePhoto,
+                existingRtdbPhoto = null,
+                uid = uid
+            )
 
             // Atomic seat allocation transaction preventing concurrent overfill
             var rejectionReason: String? = null
@@ -289,13 +312,15 @@ class FirebaseRoyalLudoRoomRepository(
                 mutableMembers.child(uid).value = buildMap<String, Any?> {
                     put("uid", uid)
                     put("displayName", profile.displayName)
-                    put("photoUrl", profile.photoUrl ?: "")
+                    put("photoUrl", shareableJoinPhoto)
                     put("playerId", playerId)
                     put("tokenColor", assignedColor.name)
                     put("seatIndex", nextSeatIndex)
                     put("isHost", false)
                     put("isReady", false)
                     put("isOnline", true)
+                    put("connectionStatus", "online")
+                    put("lastSeen", now)
                     put("lastSeenAt", now)
                     put("joinedAt", now)
                     put("connectionState", LudoConnectionState.ONLINE.name)
@@ -309,6 +334,7 @@ class FirebaseRoyalLudoRoomRepository(
                     rejectionReason ?: txOutcome.error?.message ?: "Unable to join room."
                 )
             }
+            attachMemberDisconnectHook(db, roomId, uid)
 
             roomRef.updateChildren(
                 mapOf(
@@ -674,6 +700,7 @@ class FirebaseRoyalLudoRoomRepository(
                     .removeValue()
                     .awaitResult()
             }
+            cancelMemberDisconnectHook(db, roomId, hostUid)
             presenceRepository.updateCurrentRoomId(null)
             clearAllMatchmakingEntriesForUid(hostUid)
             LudoOperationResult.Success(Unit)
@@ -705,15 +732,18 @@ class FirebaseRoyalLudoRoomRepository(
                     .updateChildren(
                         mapOf(
                             "isOnline" to false,
-                            "connectionState" to LudoConnectionState.BACKGROUNDED.name,
+                            "connectionStatus" to "offline",
+                            "connectionState" to LudoConnectionState.OFFLINE.name,
+                            "lastSeen" to ServerValue.TIMESTAMP,
                             "lastSeenAt" to ServerValue.TIMESTAMP
                         )
                     ).awaitResult()
                 return LudoOperationResult.Success(Unit)
             }
 
-            // Pre-match lobby leave: remove member and transfer host or cancel empty room
+            // Pre-match lobby leave: cancel onDisconnect first, remove member, and transfer host or cancel empty room
             val membersRef = db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS).child(roomId)
+            cancelMemberDisconnectHook(db, roomId, uid)
             membersRef.child(uid).removeValue().awaitResult()
             presenceRepository.updateCurrentRoomId(null)
 
@@ -755,6 +785,50 @@ class FirebaseRoyalLudoRoomRepository(
         }
     }
 
+    override suspend fun updateMemberConnectionStatus(
+        roomId: String,
+        uid: String,
+        isOnline: Boolean
+    ): LudoOperationResult<Unit> {
+        if (roomId.isBlank() || uid.isBlank()) return LudoOperationResult.Success(Unit)
+        val db = rtdbProvider.databaseOrNull() ?: return LudoOperationResult.Success(Unit)
+        return try {
+            val memberRef = db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+            val snap = memberRef.child("uid").get().awaitResult()
+            if (!snap.exists()) {
+                cancelMemberDisconnectHook(db, roomId, uid)
+                return LudoOperationResult.Success(Unit)
+            }
+            if (isOnline) {
+                attachMemberDisconnectHook(db, roomId, uid)
+                memberRef.updateChildren(
+                    mapOf(
+                        "isOnline" to true,
+                        "connectionStatus" to "online",
+                        "connectionState" to LudoConnectionState.ONLINE.name,
+                        "lastSeen" to ServerValue.TIMESTAMP,
+                        "lastSeenAt" to ServerValue.TIMESTAMP
+                    )
+                ).awaitResult()
+            } else {
+                memberRef.updateChildren(
+                    mapOf(
+                        "isOnline" to false,
+                        "connectionStatus" to "offline",
+                        "connectionState" to LudoConnectionState.OFFLINE.name,
+                        "lastSeen" to ServerValue.TIMESTAMP,
+                        "lastSeenAt" to ServerValue.TIMESTAMP
+                    )
+                ).awaitResult()
+            }
+            LudoOperationResult.Success(Unit)
+        } catch (e: Exception) {
+            LudoOperationResult.Error(e.message ?: "Failed to update connection status.")
+        }
+    }
+
     override suspend fun abandonLiveMatch(
         roomId: String,
         uid: String
@@ -770,11 +844,15 @@ class FirebaseRoyalLudoRoomRepository(
                     .updateChildren(
                         mapOf(
                             "isOnline" to false,
+                            "connectionStatus" to "offline",
                             "connectionState" to LudoConnectionState.OFFLINE.name,
                             "abandonedAt" to ServerValue.TIMESTAMP,
+                            "lastSeen" to ServerValue.TIMESTAMP,
                             "lastSeenAt" to ServerValue.TIMESTAMP
                         )
                     ).awaitResult()
+            } else {
+                cancelMemberDisconnectHook(db, roomId, uid)
             }
             presenceRepository.updateCurrentRoomId(null)
             LudoOperationResult.Success(Unit)
@@ -1048,10 +1126,16 @@ class FirebaseRoyalLudoRoomRepository(
                 }
             }
 
+            val shareableHostPhoto = AvatarResolver.resolveShareableRtdbPhotoUrl(
+                localPrefPhoto = profile.photoUrl,
+                firebasePhotoUrl = rtdbProvider.currentAuthenticatedUser()?.photoUrl?.toString(),
+                existingRtdbPhoto = null,
+                uid = uid
+            )
             val hostMember = LudoRoomMember(
                 uid = uid,
                 displayName = profile.displayName,
-                photoUrl = profile.photoUrl,
+                photoUrl = profile.photoUrl?.takeIf { it.isNotBlank() } ?: shareableHostPhoto,
                 playerId = playerId,
                 tokenColor = preferredColor,
                 seatIndex = 0,
@@ -1067,13 +1151,15 @@ class FirebaseRoyalLudoRoomRepository(
             val memberPayload = buildMap<String, Any?> {
                 put("uid", uid)
                 put("displayName", hostMember.displayName)
-                put("photoUrl", hostMember.photoUrl ?: "")
+                put("photoUrl", shareableHostPhoto)
                 put("playerId", playerId)
                 put("tokenColor", preferredColor.name)
                 put("seatIndex", 0)
                 put("isHost", true)
                 put("isReady", false)
                 put("isOnline", true)
+                put("connectionStatus", "online")
+                put("lastSeen", now)
                 put("lastSeenAt", now)
                 put("joinedAt", now)
                 put("connectionState", LudoConnectionState.ONLINE.name)
@@ -1082,6 +1168,7 @@ class FirebaseRoyalLudoRoomRepository(
 
             db.getReference(RoyalLudoRtdbPaths.LUDO_ROOMS).child(roomId).setValue(roomPayload).awaitResult()
             db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS).child(roomId).child(uid).setValue(memberPayload).awaitResult()
+            attachMemberDisconnectHook(db, roomId, uid)
             presenceRepository.updateCurrentRoomId(roomId)
 
             LudoOperationResult.Success(
@@ -1104,6 +1191,44 @@ class FirebaseRoyalLudoRoomRepository(
             )
         } catch (e: Exception) {
             LudoOperationResult.Error(e.message ?: "Failed to create room.")
+        }
+    }
+
+    private fun attachMemberDisconnectHook(
+        db: FirebaseDatabase,
+        roomId: String,
+        uid: String
+    ) {
+        if (roomId.isBlank() || uid.isBlank()) return
+        runCatching {
+            db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+                .onDisconnect()
+                .updateChildren(
+                    mapOf(
+                        "isOnline" to false,
+                        "connectionStatus" to "offline",
+                        "connectionState" to LudoConnectionState.OFFLINE.name,
+                        "lastSeen" to ServerValue.TIMESTAMP,
+                        "lastSeenAt" to ServerValue.TIMESTAMP
+                    )
+                )
+        }
+    }
+
+    private fun cancelMemberDisconnectHook(
+        db: FirebaseDatabase,
+        roomId: String,
+        uid: String
+    ) {
+        if (roomId.isBlank() || uid.isBlank()) return
+        runCatching {
+            db.getReference(RoyalLudoRtdbPaths.LUDO_ROOM_MEMBERS)
+                .child(roomId)
+                .child(uid)
+                .onDisconnect()
+                .cancel()
         }
     }
 

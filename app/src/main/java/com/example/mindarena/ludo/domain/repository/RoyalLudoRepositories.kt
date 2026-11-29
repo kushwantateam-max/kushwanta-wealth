@@ -226,6 +226,12 @@ interface RoyalLudoRoomRepository {
         uid: String
     ): LudoOperationResult<Unit> = LudoOperationResult.Success(Unit)
 
+    suspend fun updateMemberConnectionStatus(
+        roomId: String,
+        uid: String,
+        isOnline: Boolean
+    ): LudoOperationResult<Unit> = LudoOperationResult.Success(Unit)
+
     suspend fun startMatch(
         roomId: String,
         hostUid: String
