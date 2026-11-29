@@ -71,30 +71,18 @@ class RealtimeLeaderboardSyncManager(context: Context) {
         startObservingAuthAndLeaderboard()
     }
 
-    private fun ensureFirebaseApp(): FirebaseApp? = runCatching {
-        FirebaseApp.getApps(appCtx).firstOrNull()
-            ?: FirebaseApp.initializeApp(appCtx)
-            ?: FirebaseOptions.fromResource(appCtx)?.let { opts ->
-                FirebaseApp.initializeApp(appCtx, opts)
-            }
-    }.getOrNull()
+    private fun ensureFirebaseApp(): FirebaseApp? =
+        com.example.domain.util.FirebaseBootstrap.ensureFirebaseApp(appCtx)
 
     private fun getDatabase(): FirebaseDatabase? {
         databaseInstance?.let { return it }
-        if (ensureFirebaseApp() == null) return null
-        return runCatching {
-            FirebaseDatabase.getInstance(RTDB_URL).also { db ->
-                databaseInstance = db
-            }
-        }.onFailure { err ->
-            Log.w(TAG, "FirebaseDatabase initialization skipped: ${err.message}")
-        }.getOrNull()
+        return com.example.domain.util.FirebaseBootstrap.getDatabase(appCtx)?.also { db ->
+            databaseInstance = db
+        }
     }
 
-    private fun getAuth(): FirebaseAuth? {
-        if (ensureFirebaseApp() == null) return null
-        return runCatching { FirebaseAuth.getInstance() }.getOrNull()
-    }
+    private fun getAuth(): FirebaseAuth? =
+        com.example.domain.util.FirebaseBootstrap.getAuth(appCtx)
 
     fun startObservingAuthAndLeaderboard() {
         val auth = getAuth() ?: return

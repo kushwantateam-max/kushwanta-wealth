@@ -92,21 +92,17 @@ class RoyalLudoRtdbProvider(context: Context) {
     private var serverTimeOffsetMillis: Long = 0L
 
     fun isFirebaseAvailable(): Boolean {
-        return runCatching { FirebaseApp.getApps(appContext).isNotEmpty() }.getOrDefault(false)
+        return com.example.domain.util.FirebaseBootstrap.ensureFirebaseApp(appContext) != null
     }
 
     fun currentAuthenticatedUser(): FirebaseUser? {
-        if (!isFirebaseAvailable()) return null
-        return runCatching {
-            FirebaseAuth.getInstance().currentUser?.takeIf { !it.isAnonymous }
-        }.getOrNull()
+        return com.example.domain.util.FirebaseBootstrap.getAuth(appContext)
+            ?.currentUser
+            ?.takeIf { !it.isAnonymous }
     }
 
     fun databaseOrNull(): FirebaseDatabase? {
-        if (!isFirebaseAvailable()) return null
-        return runCatching {
-            FirebaseDatabase.getInstance(RealtimeLeaderboardSyncManager.RTDB_URL)
-        }.getOrNull()
+        return com.example.domain.util.FirebaseBootstrap.getDatabase(appContext)
     }
 
     fun rootRefOrNull(): DatabaseReference? = databaseOrNull()?.reference

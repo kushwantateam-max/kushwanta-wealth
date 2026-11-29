@@ -15,11 +15,10 @@ import com.example.data.prefs.AppPreferences
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseNetworkException
-import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
@@ -27,6 +26,7 @@ import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.database.ServerValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -52,13 +52,11 @@ sealed class PasswordResetOutcome {
 
 /**
  * Live Firebase Authentication & Jetpack Credential Manager Google Sign-In bridge.
- * Auto-hydrates Gmail displayName, email, and profile photoUrl across Profile Hub & Leaderboard.
+ * Auto-hydrates Gmail/Email displayName, email, and profile photoUrl across Profile Hub & RTDB `/users/{uid}`.
  */
 object ProfileSyncManager {
 
     private const val TAG = "ProfileSyncManager"
-    private const val VERIFIED_WEB_CLIENT_ID =
-        "505474542383-vfs77nsjvcfn8rvrl54s294aqp24ceg3.apps.googleusercontent.com"
 
     private tailrec fun Context.findActivity(): Activity? = when (this) {
         is Activity -> this
@@ -66,19 +64,15 @@ object ProfileSyncManager {
         else -> null
     }
 
-    fun isFirebaseAvailable(context: Context): Boolean = ensureFirebaseInitialized(context) != null
+    fun isFirebaseAvailable(context: Context): Boolean =
+        FirebaseBootstrap.ensureFirebaseApp(context) != null
 
-    private fun ensureFirebaseInitialized(context: Context): FirebaseApp? {
-        val appCtx = context.applicationContext ?: context
-        return runCatching {
-            FirebaseApp.getApps(appCtx).firstOrNull()
-                ?: FirebaseApp.initializeApp(appCtx)
-                ?: FirebaseOptions.fromResource(appCtx)?.let { options ->
-                    FirebaseApp.initializeApp(appCtx, options)
-                }
-        }.onFailure { err ->
-            Log.e(TAG, "Firebase initialization error", err)
-        }.getOrNull()
+    private fun requireFirebaseAuth(context: Context): Result<FirebaseAuth> {
+        val app = FirebaseBootstrap.ensureFirebaseApp(context)
+            ?: return Result.failure(
+                IllegalStateException("FirebaseApp initialization returned null for ${FirebaseBootstrap.PROJECT_ID}.")
+            )
+        return runCatching { FirebaseAuth.getInstance(app) }
     }
 
     private fun extractBestPhotoUrl(user: FirebaseUser?): String? {
@@ -97,9 +91,48 @@ object ProfileSyncManager {
             .replace("/s96-c/", "/s256-c/")
     }
 
+    private fun syncAuthenticatedUserToRtdb(
+        context: Context,
+        user: FirebaseUser?,
+        fallbackName: String?,
+        fallbackEmail: String?,
+        fallbackPhotoUrl: String?
+    ) {
+        val uid = user?.uid?.takeIf { it.isNotBlank() } ?: return
+        if (user.isAnonymous) return
+        val db = FirebaseBootstrap.getDatabase(context) ?: return
+
+        val resolvedName = user.displayName?.trim()?.takeIf { it.isNotBlank() }
+            ?: fallbackName?.trim()?.takeIf { it.isNotBlank() }
+            ?: "Koshvanta Member"
+        val resolvedEmail = user.email?.trim()?.takeIf { it.isNotBlank() }
+            ?: fallbackEmail?.trim().orEmpty()
+        val resolvedPhoto = extractBestPhotoUrl(user)
+            ?: upgradeGooglePhotoResolution(fallbackPhotoUrl)
+            .orEmpty()
+
+        val updates = mutableMapOf<String, Any>(
+            "name" to resolvedName,
+            "isOnline" to true,
+            "lastActive" to ServerValue.TIMESTAMP
+        )
+        if (resolvedEmail.isNotBlank()) {
+            updates["email"] = resolvedEmail
+        }
+        if (resolvedPhoto.isNotBlank()) {
+            updates["photoUrl"] = resolvedPhoto
+        }
+
+        runCatching {
+            db.getReference("users").child(uid).updateChildren(updates)
+        }.onFailure { err ->
+            Log.w(TAG, "Non-fatal RTDB /users/$uid sync failure: ${err.message}")
+        }
+    }
+
     fun syncCurrentFirebaseUser(context: Context, prefs: AppPreferences): Boolean = runCatching {
-        if (!isFirebaseAvailable(context)) return@runCatching false
-        val user = FirebaseAuth.getInstance().currentUser ?: return@runCatching false
+        val auth = requireFirebaseAuth(context).getOrNull() ?: return@runCatching false
+        val user = auth.currentUser?.takeIf { !it.isAnonymous } ?: return@runCatching false
         val resolvedPhoto = extractBestPhotoUrl(user)
         val hasGoogleProvider = user.providerData.any { it.providerId == GoogleAuthProvider.PROVIDER_ID }
         if (hasGoogleProvider || resolvedPhoto != null) {
@@ -112,27 +145,25 @@ object ProfileSyncManager {
                 prefs.markGoogleAuthCompleted()
             }
         }
+        syncAuthenticatedUserToRtdb(
+            context = context,
+            user = user,
+            fallbackName = user.displayName ?: prefs.profileDisplayName.value,
+            fallbackEmail = user.email ?: prefs.profileEmail.value,
+            fallbackPhotoUrl = resolvedPhoto ?: prefs.profilePhotoUri.value
+        )
         true
     }.getOrDefault(false)
 
     suspend fun signInWithGoogle(context: Context, prefs: AppPreferences): GoogleSignInOutcome {
-        if (!isFirebaseAvailable(context)) {
+        val auth = requireFirebaseAuth(context).getOrElse { err ->
+            Log.e(TAG, "FirebaseAuth unavailable during Google Sign-In", err)
             return GoogleSignInOutcome.Error(
-                "Authentication service failed to initialize. Please restart the app and try again."
+                err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Firebase Auth initialization error: ${err::class.java.simpleName}"
             )
         }
-        val webClientIdRes = context.resources.getIdentifier(
-            "default_web_client_id",
-            "string",
-            context.packageName
-        )
-        val resourceClientId = if (webClientIdRes != 0) {
-            runCatching { context.getString(webClientIdRes) }.getOrNull().orEmpty().trim()
-        } else {
-            ""
-        }
-        val webClientId = resourceClientId.ifBlank { VERIFIED_WEB_CLIENT_ID }
-
+        val webClientId = FirebaseBootstrap.resolveWebClientId(context)
         val activityContext: Context = context.findActivity() ?: context
 
         return withContext(Dispatchers.Main.immediate) {
@@ -173,7 +204,7 @@ object ProfileSyncManager {
                 ) {
                     val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
                     val firebaseCred = GoogleAuthProvider.getCredential(googleCredential.idToken, null)
-                    val firebaseResult = signInFirebaseCredential(firebaseCred)
+                    val firebaseResult = signInFirebaseCredential(auth, firebaseCred)
                     val authResultUser = firebaseResult.getOrElse { err ->
                         return@withContext GoogleSignInOutcome.Error(
                             formatFirebaseAuthError(err, "Google Sign-In failed with Firebase.")
@@ -192,6 +223,13 @@ object ProfileSyncManager {
                         photoUrl = photo
                     )
                     prefs.markGoogleAuthCompleted()
+                    syncAuthenticatedUserToRtdb(
+                        context = context,
+                        user = authResultUser,
+                        fallbackName = name,
+                        fallbackEmail = email,
+                        fallbackPhotoUrl = photo
+                    )
                     GoogleSignInOutcome.Success(name, email)
                 } else {
                     GoogleSignInOutcome.Error("Unsupported credential type returned by Google.")
@@ -202,16 +240,20 @@ object ProfileSyncManager {
             } catch (e: NoCredentialException) {
                 Log.w(TAG, "No Google credential available: ${e.message}", e)
                 GoogleSignInOutcome.Error(
-                    "No Google account found on this device. Add a Google account in device Settings and try again."
+                    "No Google account credential found for this app. Verify a Google account is signed in on this device and the app signing SHA-1 is registered in Firebase."
                 )
             } catch (e: GetCredentialException) {
                 Log.e(TAG, "CredentialManager error during Google Sign-In", e)
                 GoogleSignInOutcome.Error(
-                    e.localizedMessage ?: "Google Sign-In could not complete."
+                    e.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Google Sign-In failed (${e::class.java.simpleName})."
                 )
             } catch (t: Throwable) {
                 Log.e(TAG, "Unexpected error during Google Sign-In", t)
-                GoogleSignInOutcome.Error(t.localizedMessage ?: "Google Sign-In could not complete.")
+                GoogleSignInOutcome.Error(
+                    t.localizedMessage?.takeIf { it.isNotBlank() }
+                        ?: "Google Sign-In failed (${t::class.java.simpleName})."
+                )
             }
         }
     }
@@ -229,13 +271,16 @@ object ProfileSyncManager {
         if (password.length < 6) {
             return EmailAuthOutcome.Error("Password must be at least 6 characters.")
         }
-        if (!isFirebaseAvailable(context)) {
-            return EmailAuthOutcome.Error("Authentication service unavailable. Please check your connection and try again.")
+        val auth = requireFirebaseAuth(context).getOrElse { err ->
+            Log.e(TAG, "FirebaseAuth unavailable during Email Sign-In", err)
+            return EmailAuthOutcome.Error(
+                err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Firebase Auth initialization error: ${err::class.java.simpleName}"
+            )
         }
         return suspendCancellableCoroutine { cont ->
             runCatching {
-                FirebaseAuth.getInstance()
-                    .signInWithEmailAndPassword(cleanEmail, password)
+                auth.signInWithEmailAndPassword(cleanEmail, password)
                     .addOnSuccessListener { res ->
                         val user = res.user
                         val name = user?.displayName
@@ -246,11 +291,19 @@ object ProfileSyncManager {
                             email = resolvedEmail,
                             photoUrl = resolvedPhoto
                         )
+                        syncAuthenticatedUserToRtdb(
+                            context = context,
+                            user = user,
+                            fallbackName = prefs.profileDisplayName.value,
+                            fallbackEmail = resolvedEmail,
+                            fallbackPhotoUrl = resolvedPhoto
+                        )
                         if (cont.isActive) {
                             cont.resume(EmailAuthOutcome.Success(prefs.profileDisplayName.value, resolvedEmail))
                         }
                     }
                     .addOnFailureListener { err ->
+                        Log.e(TAG, "Firebase signInWithEmailAndPassword failed", err)
                         if (cont.isActive) {
                             cont.resume(
                                 EmailAuthOutcome.Error(
@@ -260,8 +313,13 @@ object ProfileSyncManager {
                         }
                     }
             }.onFailure { err ->
+                Log.e(TAG, "Firebase signInWithEmailAndPassword exception", err)
                 if (cont.isActive) {
-                    cont.resume(EmailAuthOutcome.Error(err.localizedMessage ?: "Sign in unavailable right now."))
+                    cont.resume(
+                        EmailAuthOutcome.Error(
+                            formatFirebaseAuthError(err, err.localizedMessage ?: "Sign in failed.")
+                        )
+                    )
                 }
             }
         }
@@ -285,13 +343,16 @@ object ProfileSyncManager {
         if (password.length < 6) {
             return EmailAuthOutcome.Error("Password must be at least 6 characters.")
         }
-        if (!isFirebaseAvailable(context)) {
-            return EmailAuthOutcome.Error("Authentication service unavailable. Please check your connection and try again.")
+        val auth = requireFirebaseAuth(context).getOrElse { err ->
+            Log.e(TAG, "FirebaseAuth unavailable during Create Account", err)
+            return EmailAuthOutcome.Error(
+                err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Firebase Auth initialization error: ${err::class.java.simpleName}"
+            )
         }
         return suspendCancellableCoroutine { cont ->
             runCatching {
-                FirebaseAuth.getInstance()
-                    .createUserWithEmailAndPassword(cleanEmail, password)
+                auth.createUserWithEmailAndPassword(cleanEmail, password)
                     .addOnSuccessListener { res ->
                         val user = res.user
                         if (user != null) {
@@ -301,6 +362,13 @@ object ProfileSyncManager {
                             user.updateProfile(profileUpdates)
                                 .addOnCompleteListener {
                                     prefs.saveEmailSignedInProfile(displayName = cleanName, email = cleanEmail)
+                                    syncAuthenticatedUserToRtdb(
+                                        context = context,
+                                        user = user,
+                                        fallbackName = cleanName,
+                                        fallbackEmail = cleanEmail,
+                                        fallbackPhotoUrl = extractBestPhotoUrl(user)
+                                    )
                                     if (cont.isActive) {
                                         cont.resume(EmailAuthOutcome.Success(cleanName, cleanEmail))
                                     }
@@ -313,6 +381,7 @@ object ProfileSyncManager {
                         }
                     }
                     .addOnFailureListener { err ->
+                        Log.e(TAG, "Firebase createUserWithEmailAndPassword failed", err)
                         if (cont.isActive) {
                             cont.resume(
                                 EmailAuthOutcome.Error(
@@ -322,8 +391,13 @@ object ProfileSyncManager {
                         }
                     }
             }.onFailure { err ->
+                Log.e(TAG, "Firebase createUserWithEmailAndPassword exception", err)
                 if (cont.isActive) {
-                    cont.resume(EmailAuthOutcome.Error(err.localizedMessage ?: "Account creation unavailable right now."))
+                    cont.resume(
+                        EmailAuthOutcome.Error(
+                            formatFirebaseAuthError(err, err.localizedMessage ?: "Account creation failed.")
+                        )
+                    )
                 }
             }
         }
@@ -337,19 +411,23 @@ object ProfileSyncManager {
         if (cleanEmail.isBlank() || !cleanEmail.contains("@") || !cleanEmail.contains(".")) {
             return PasswordResetOutcome.Error("Enter your email address first to reset your password.")
         }
-        if (!isFirebaseAvailable(context)) {
-            return PasswordResetOutcome.Error("Password reset unavailable. Please check your connection and try again.")
+        val auth = requireFirebaseAuth(context).getOrElse { err ->
+            Log.e(TAG, "FirebaseAuth unavailable during password reset", err)
+            return PasswordResetOutcome.Error(
+                err.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Firebase Auth initialization error: ${err::class.java.simpleName}"
+            )
         }
         return suspendCancellableCoroutine { cont ->
             runCatching {
-                FirebaseAuth.getInstance()
-                    .sendPasswordResetEmail(cleanEmail)
+                auth.sendPasswordResetEmail(cleanEmail)
                     .addOnSuccessListener {
                         if (cont.isActive) {
                             cont.resume(PasswordResetOutcome.Sent("Password reset email sent to $cleanEmail."))
                         }
                     }
                     .addOnFailureListener { err ->
+                        Log.e(TAG, "Firebase sendPasswordResetEmail failed", err)
                         if (cont.isActive) {
                             cont.resume(
                                 PasswordResetOutcome.Error(
@@ -360,7 +438,11 @@ object ProfileSyncManager {
                     }
             }.onFailure { err ->
                 if (cont.isActive) {
-                    cont.resume(PasswordResetOutcome.Error(err.localizedMessage ?: "Password reset unavailable."))
+                    cont.resume(
+                        PasswordResetOutcome.Error(
+                            formatFirebaseAuthError(err, err.localizedMessage ?: "Unable to send reset email.")
+                        )
+                    )
                 }
             }
         }
@@ -373,22 +455,20 @@ object ProfileSyncManager {
                     CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
                 }
             }
-            if (isFirebaseAvailable(context)) {
-                runCatching {
-                    FirebaseAuth.getInstance().signOut()
-                }
+            requireFirebaseAuth(context).getOrNull()?.let { auth ->
+                runCatching { auth.signOut() }
             }
         }
         prefs.clearGoogleSyncState()
     }
 
     suspend fun deleteActiveFirebaseUser(context: Context) {
-        if (!isFirebaseAvailable(context)) return
+        val auth = requireFirebaseAuth(context).getOrNull() ?: return
         withContext(Dispatchers.Main.immediate + NonCancellable) {
             withTimeoutOrNull(1500L) {
                 suspendCancellableCoroutine { cont ->
                     runCatching {
-                        val user = FirebaseAuth.getInstance().currentUser
+                        val user = auth.currentUser
                         if (user == null) {
                             if (cont.isActive) cont.resume(Unit)
                         } else {
@@ -407,15 +487,16 @@ object ProfileSyncManager {
                     CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
                 }
             }
-            runCatching { FirebaseAuth.getInstance().signOut() }
+            runCatching { auth.signOut() }
         }
     }
 
     private suspend fun signInFirebaseCredential(
+        auth: FirebaseAuth,
         credential: AuthCredential
     ): Result<FirebaseUser> = suspendCancellableCoroutine { cont ->
         runCatching {
-            FirebaseAuth.getInstance().signInWithCredential(credential)
+            auth.signInWithCredential(credential)
                 .addOnSuccessListener { res ->
                     val user = res.user
                     if (cont.isActive) {
@@ -441,7 +522,17 @@ object ProfileSyncManager {
         is FirebaseAuthWeakPasswordException -> "Password is too weak. Use at least 6 characters."
         is FirebaseAuthUserCollisionException -> "An account with this email already exists. Try signing in instead."
         is FirebaseAuthInvalidUserException -> "No account found with this email address."
-        is FirebaseAuthInvalidCredentialsException -> "Invalid email or password. Please try again."
+        is FirebaseAuthInvalidCredentialsException -> "Invalid email or password. Please check your credentials and try again."
+        is FirebaseAuthException -> when (err.errorCode) {
+            "ERROR_OPERATION_NOT_ALLOWED" ->
+                "This sign-in provider is not enabled in Firebase Authentication settings."
+            "ERROR_TOO_MANY_REQUESTS" ->
+                "Too many attempts right now. Please wait a moment and try again."
+            "ERROR_USER_DISABLED" ->
+                "This account has been disabled. Please contact support."
+            else -> err.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: "$fallback (${err.errorCode})"
+        }
         else -> err.localizedMessage?.takeIf { it.isNotBlank() } ?: fallback
     }
 }

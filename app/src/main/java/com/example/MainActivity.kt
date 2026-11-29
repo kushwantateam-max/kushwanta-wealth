@@ -95,6 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ads.AdManager
 import com.example.data.prefs.AppStrings
+import com.example.domain.util.FirebaseBootstrap
 import com.example.ui.components.AddAccountDialog
 import com.example.ui.components.AddBudgetDialog
 import com.example.ui.components.AddGoalDialog
@@ -139,6 +140,7 @@ import java.util.Locale
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseBootstrap.ensureFirebaseApp(this)
         AdManager.init(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
