@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
@@ -721,6 +727,27 @@ fun ProfileScreen(
             }
         }
 
+        // 3d. Community & Feedback — Connect & Feedback on LinkedIn (NovaCraft Hub)
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (lang == "HI") "कम्युनिटी और फ़ीडबैक" else "COMMUNITY & FEEDBACK",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp,
+                    color = accentColor,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                )
+                LinkedInNovaCraftFeedbackCard(
+                    onClick = { openLinkedInNovaCraftHub(context) },
+                    modifier = Modifier.testTag("profile_linkedin_novacraft_card")
+                )
+            }
+        }
+
         // 4. Achievement Badges Section
         item {
             GlassCard(
@@ -938,5 +965,135 @@ fun ProfileAvatarImage(
             contentScale = ContentScale.Crop,
             modifier = modifier
         )
+    }
+}
+
+@Composable
+private fun LinkedInNovaCraftFeedbackCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    val linkedInBlue = if (isDark) Color(0xFF38BDF8) else Color(0xFF0A66C2)
+    val badgeGradient = remember(isDark) {
+        if (isDark) {
+            Brush.linearGradient(listOf(Color(0xFF0A66C2), Color(0xFF0284C7)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFF0A66C2), Color(0xFF1D4ED8)))
+        }
+    }
+    val glassGradient = remember(isDark) {
+        if (isDark) {
+            Brush.linearGradient(
+                listOf(
+                    Color(0xD9161D2B),
+                    Color(0xCC111827)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color(0xF5FFFFFF),
+                    Color(0xEBEDF5FF)
+                )
+            )
+        }
+    }
+    val borderColor = if (isDark) {
+        linkedInBlue.copy(alpha = 0.30f)
+    } else {
+        Color(0xFFCBD5E1)
+    }
+
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        backgroundColor = if (isDark) Color(0xCC131720) else Color(0xEBFFFFFF),
+        borderColor = borderColor,
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(glassGradient)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(badgeGradient),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "in",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "Connect & Feedback on LinkedIn (NovaCraft Hub)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Share ideas, connect & follow Kushwanta Wealth",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = "Open LinkedIn NovaCraft Hub",
+                tint = linkedInBlue,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+private fun openLinkedInNovaCraftHub(context: Context) {
+    val profileUrl = "https://www.linkedin.com/in/kushwanta-wealth"
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(profileUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            val fallbackIntent = Intent(Intent.ACTION_VIEW, Uri.parse(profileUrl)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallbackIntent)
+        } catch (_: Throwable) {
+            Toast.makeText(
+                context,
+                "Unable to open LinkedIn link on this device.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    } catch (_: Throwable) {
+        Toast.makeText(
+            context,
+            "Unable to open LinkedIn link on this device.",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 }
